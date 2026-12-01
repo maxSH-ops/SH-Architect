@@ -46,10 +46,14 @@ def _col_idx(ref):
 
 def _read_workbook(path):
     z = zipfile.ZipFile(path)
-    shared = [
-        "".join(t.text or "" for t in si.iter(NS + "t"))
-        for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall(NS + "si")
-    ]
+    # Excel writes a shared-strings table; some tools (e.g. openpyxl) write
+    # inline strings instead and omit it, so it's optional.
+    shared = []
+    if "xl/sharedStrings.xml" in z.namelist():
+        shared = [
+            "".join(t.text or "" for t in si.iter(NS + "t"))
+            for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall(NS + "si")
+        ]
     # Map sheet display name -> worksheet part path via workbook.xml + rels
     wb = ET.fromstring(z.read("xl/workbook.xml"))
     rels = ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))
@@ -61,7 +65,9 @@ def _read_workbook(path):
     name_to_part = {}
     for s in wb.findall(".//" + NS + "sheet"):
         target = rid_to_target[s.attrib[RID]]
-        if not target.startswith("xl/"):
+        if target.startswith("/"):  # absolute part name (openpyxl writes these)
+            target = target[1:]
+        elif not target.startswith("xl/"):
             target = "xl/" + target
         name_to_part[s.attrib["name"]] = target
     part = name_to_part[DATA_SHEET_NAME]

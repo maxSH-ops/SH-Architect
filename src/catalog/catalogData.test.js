@@ -10,7 +10,7 @@ const names = (rows) => rows.map((c) => c.name);
 
 test("no filters returns every config, sorted by equity % then model number", () => {
   const rows = run({});
-  expect(rows).toHaveLength(1335);
+  expect(rows).toHaveLength(all.length);
   expect(new Set(names(rows))).toEqual(new Set(names(all)));
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1], b = rows[i];
@@ -55,8 +55,16 @@ test("fixed income is ignored for Equity Only (mirrors the builder)", () => {
   expect(run({ style: "Equity Only", fi: "NYF" })).toHaveLength(30);
 });
 
-test("International never appears at 30% equity or less", () => {
-  expect(run({ intl: "on" }).every((c) => equityPctOf(c.style) > 30)).toBe(true);
+test("International is never on at 10/90, and is 5% at 15–50% equity", () => {
+  const intl = run({ intl: "on" });
+  expect(intl.some((c) => c.style === "10/90")).toBe(false);
+  const idx = SLEEVES.find((s) => s.key === "international").idx;
+  for (const c of intl) if (equityPctOf(c.style) <= 50) expect(c.w[idx]).toBe(5);
+  // 15–30% equity: 45 International models per style, numbered 91–135.
+  for (const style of ["15/85", "20/80", "25/75", "Conservative"]) {
+    const nums = intl.filter((c) => c.style === style).map((c) => modelNumber(c.name)).sort((a, b) => a - b);
+    expect(nums).toEqual(Array.from({ length: 45 }, (_, i) => 91 + i));
+  }
 });
 
 test("search: exact model number, split label, case, twins", () => {
