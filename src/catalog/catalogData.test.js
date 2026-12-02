@@ -60,9 +60,9 @@ test("International is never on at 10/90, and is 5% at 15–50% equity", () => {
   expect(intl.some((c) => c.style === "10/90")).toBe(false);
   const idx = SLEEVES.find((s) => s.key === "international").idx;
   for (const c of intl) if (equityPctOf(c.style) <= 50) expect(c.w[idx]).toBe(5);
-  // 15–30% equity: 45 International models per style, numbered 91–135.
+  // 15–30% equity: 45 International models per style (IVV or no Passive), numbered 91–135.
   for (const style of ["15/85", "20/80", "25/75", "Conservative"]) {
-    const nums = intl.filter((c) => c.style === style).map((c) => modelNumber(c.name)).sort((a, b) => a - b);
+    const nums = intl.filter((c) => c.style === style && (c.lcc === "IVV" || c.lcc === "—")).map((c) => modelNumber(c.name)).sort((a, b) => a - b);
     expect(nums).toEqual(Array.from({ length: 45 }, (_, i) => 91 + i));
   }
 });
@@ -100,4 +100,29 @@ test("weight formatting", () => {
   expect(fmtWeight(30)).toBe("30%");
   expect(fmtWeight(12.5)).toBe("12.5%");
   expect(fmtWeight(1.875)).toBe("1.875%");
+});
+
+test("Large Cap Core filter matches the raw data and is ignored while Passive is off", () => {
+  for (const lcc of ["IVV", "AVUS", "IVV/AVUS"])
+    expect(run({ lcc })).toHaveLength(all.filter((c) => c.lcc === lcc).length);
+  expect(run({ pas: "off", lcc: "AVUS" })).toHaveLength(all.filter((c) => c.pas === 0).length);
+  expect(all.filter((c) => c.pas === 0).every((c) => c.lcc === "—")).toBe(true);
+});
+
+test("AVUS models: same weights as their IVV model, numbered in blocks, never Equity Only", () => {
+  const key = (c, lcc) => [c.style, c.eq, c.prop, c.out, c.pas, lcc, c.intl, c.fi].join("|");
+  const byKey = new Map(all.map((c) => [key(c, c.lcc), c]));
+  expect(all.some((c) => c.style === "Equity Only" && c.lcc !== "IVV" && c.lcc !== "—")).toBe(false);
+  for (const style of STYLE_OPTIONS.filter((s) => s !== "Equity Only")) {
+    const ivv = all.filter((c) => c.style === style && c.lcc === "IVV").sort((a, b) => modelNumber(a.name) - modelNumber(b.name));
+    const start = Math.max(...all.filter((c) => c.style === style && c.lcc !== "AVUS" && c.lcc !== "IVV/AVUS")
+      .flatMap((c) => [c.name, ...(c.alt || [])]).map(modelNumber)) + 1;
+    ["AVUS", "IVV/AVUS"].forEach((lcc, blk) => {
+      ivv.forEach((b, i) => {
+        const v = byKey.get(key(b, lcc));
+        expect(v.w).toEqual(b.w);
+        expect(modelNumber(v.name)).toBe(start + blk * ivv.length + i);
+      });
+    });
+  }
 });

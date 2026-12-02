@@ -29,7 +29,12 @@ DEFAULT_XLSX = r"U:\Client Service\CorePlus_All_Combinations_Updated.xlsx"
 DATA_SHEET_NAME = "All Combinations"
 
 KEY_COLS = ["Style", "Equity Strategy", "Proprietary Active",
-            "Outsourced Active", "Passive", "International", "Fixed Income"]
+            "Outsourced Active", "Passive", "Large Cap Core Strategy",
+            "International", "Fixed Income"]
+# Large Cap Core Strategy = the Passive Large Blend vehicle: "IVV", "AVUS",
+# "IVV/AVUS" (50/50), or "—" when Passive is off. Sheets that predate the
+# column are read as IVV whenever Passive is on.
+LCC_COL = "Large Cap Core Strategy"
 WEIGHT_COLS = ["CEA %", "LCY %", "Outsourced %", "Passive %",
                "International %", "Fixed Income %", "Cash %"]
 WEIGHT_ORDER = ["cea", "lcy", "outsourced", "passive",
@@ -112,6 +117,8 @@ def build(path):
     col = {name: i for i, name in enumerate(header)}
 
     def get(row, name):
+        if name == LCC_COL and name not in col:
+            return "IVV" if _norm(get(row, "Passive")) == "ON" else "—"
         i = col[name]
         return row[i] if len(row) > i else None
 
@@ -133,7 +140,7 @@ def build(path):
     for key, members in groups.items():
         members = sorted(members, key=lambda r: _model_number(get(r, "Model Name")), reverse=True)
         canon = members[0]
-        style, eq, prop, out, pas, intl, fi = key
+        style, eq, prop, out, pas, lcc, intl, fi = key
         weights = [_num(get(canon, c)) for c in WEIGHT_COLS]
         total = round(sum(weights), 4)
         if abs(total - 100) > 0.01:
@@ -144,6 +151,7 @@ def build(path):
             "prop": 1 if prop == "ON" else 0,
             "out": 1 if out == "ON" else 0,
             "pas": 1 if pas == "ON" else 0,
+            "lcc": lcc,
             "intl": 1 if intl == "ON" else 0,
             "fi": fi,
             "w": weights,

@@ -5,15 +5,15 @@ import { Fragment, memo, useMemo, useState } from "react";
 import { C, inp } from "../ui/theme";
 import { Donut, Lbl, SecLbl } from "../ui/components";
 import {
-  EMPTY_FILTERS, EQ_OPTIONS, FI_OPTIONS, SLEEVES, SORTED_CONFIGS, STYLE_OPTIONS,
-  eqFilterActive, fiFilterActive, filterConfigs, fmtWeight, isFiltered, modelNumber, styleLabel,
+  EMPTY_FILTERS, EQ_OPTIONS, FI_OPTIONS, LCC_OPTIONS, SLEEVES, SORTED_CONFIGS, STYLE_OPTIONS,
+  eqFilterActive, fiFilterActive, lccFilterActive, filterConfigs, fmtWeight, isFiltered, modelNumber, styleLabel,
 } from "./catalogData";
 
 const PAGE = 100;
 const TOTAL = SORTED_CONFIGS.length;
 const TOGGLE_OPTS = [["any", "Any"], ["on", "On"], ["off", "Off"]];
 const SLEEVE_COLORS = Object.fromEntries(SLEEVES.map((s) => [s.label, s.color]));
-const COLS = 3 + SLEEVES.length + 1; // model, style, FI vehicle, sleeves, chevron
+const COLS = 4 + SLEEVES.length + 1; // model, style, FI vehicle, large cap core, sleeves, chevron
 
 const card = { background: C.white, borderRadius: 8, boxShadow: "0 1px 3px rgba(0,0,0,0.05)", border: `1px solid ${C.borderLight}` };
 const cell = { padding: "10px 12px", fontSize: 13, color: C.text, whiteSpace: "nowrap", fontFamily: "'Lato',sans-serif" };
@@ -53,7 +53,7 @@ function Detail({ c }) {
   const strategies = [
     [c.prop === 1, c.prop === 1 ? `Proprietary Active (${c.eq})` : "Proprietary Active"],
     [c.out === 1, "Outsourced Active"],
-    [c.pas === 1, "Passive"],
+    [c.pas === 1, c.pas === 1 && c.lcc !== "IVV" ? `Passive (${c.lcc})` : "Passive"],
     [c.intl === 1, "International"],
   ];
   return (
@@ -102,7 +102,7 @@ function CatalogView() {
 
   const rows = useMemo(() => filterConfigs(SORTED_CONFIGS, f), [f]);
   const shown = rows.slice(0, limit);
-  const eqOn = eqFilterActive(f), fiOn = fiFilterActive(f);
+  const eqOn = eqFilterActive(f), fiOn = fiFilterActive(f), lccOn = lccFilterActive(f);
 
   return (
     <div style={{ maxWidth: 1240, margin: "0 auto", padding: "28px 24px", display: "flex", flexDirection: "column", gap: 16 }}>
@@ -110,7 +110,7 @@ function CatalogView() {
 
       <div style={{ ...card, padding: "18px 20px" }}>
         <SecLbl>Browse Models</SecLbl>
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto", gap: 16, alignItems: "start", marginBottom: 16 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto", gap: 16, alignItems: "start", marginBottom: 16 }}>
           <Field label="Search Model Name">
             <input value={f.q} onChange={(e) => set("q")(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") set("q")(""); }}
               placeholder='e.g. "Moderate 42" or "15/85"' aria-label="Search model name" style={inp} />
@@ -125,6 +125,12 @@ function CatalogView() {
             <select value={f.fi} onChange={(e) => set("fi")(e.target.value)} disabled={!fiOn} style={{ ...inp, cursor: fiOn ? "pointer" : "default", opacity: fiOn ? 1 : 0.4 }}>
               <option value="">All vehicles</option>
               {FI_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="Large Cap Core Strategy" note={!lccOn ? "Passive is off" : null}>
+            <select value={f.lcc} onChange={(e) => set("lcc")(e.target.value)} disabled={!lccOn} style={{ ...inp, cursor: lccOn ? "pointer" : "default", opacity: lccOn ? 1 : 0.4 }}>
+              <option value="">All</option>
+              {LCC_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </Field>
           <div style={{ paddingTop: 22 }}>
@@ -159,6 +165,7 @@ function CatalogView() {
                 <th scope="col" style={{ ...th, textAlign: "left" }}>Model</th>
                 <th scope="col" style={{ ...th, textAlign: "left" }}>Style</th>
                 <th scope="col" style={{ ...th, textAlign: "left" }}>FI Vehicle</th>
+                <th scope="col" title="Large Cap Core Strategy (Passive Large Blend vehicle)" style={{ ...th, textAlign: "left" }}>Large Cap Core</th>
                 {SLEEVES.map((s) => (
                   <th key={s.key} scope="col" title={s.label} style={{ ...th, textAlign: "right" }}><span style={swatch(s.color)} />{s.short || s.label}</th>
                 ))}
@@ -178,6 +185,7 @@ function CatalogView() {
                       </td>
                       <td style={{ ...cell, background: bg }}>{styleLabel(c.style)}</td>
                       <td style={{ ...cell, background: bg, color: c.fi === "N/A" ? C.textMuted : C.text }}>{c.fi === "N/A" ? "—" : c.fi}</td>
+                      <td style={{ ...cell, background: bg, color: c.lcc === "—" ? C.textMuted : C.text }}>{c.lcc}</td>
                       {SLEEVES.map((s) => {
                         const w = c.w[s.idx];
                         return <td key={s.key} style={{ ...cell, background: bg, textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: w > 0 ? 700 : 400, color: w > 0 ? C.text : "#b3bdc8" }}>{w > 0 ? fmtWeight(w) : "—"}</td>;

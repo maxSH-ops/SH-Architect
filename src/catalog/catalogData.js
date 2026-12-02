@@ -24,6 +24,8 @@ export const STYLE_OPTIONS = [...new Set(allConfigs.map((c) => c.style))].sort(
 );
 export const EQ_OPTIONS = ["CEA", "LCY", "CEA/LCY"];
 export const FI_OPTIONS = ["Sandhill Corporate Bond", "AGG/IGSB", "NYF"];
+// Large Cap Core Strategy (the Passive Large Blend vehicle), with the builder's labels.
+export const LCC_OPTIONS = [["IVV", "IVV - 100%"], ["AVUS", "AVUS - 100%"], ["IVV/AVUS", "50% IVV - 50% AVUS"]];
 
 // Sleeve columns, in the same order as each config's `w` array. Colors are a
 // categorical palette validated for adjacent-slice contrast and color-vision
@@ -42,14 +44,16 @@ export const SLEEVES = [
 export const fmtWeight = (x) => `${Number(x.toFixed(3))}%`;
 
 // Toggle filters are "any" | "on" | "off"; eq/style/fi are "" (any) or a value.
-export const EMPTY_FILTERS = { q: "", style: "", prop: "any", eq: "", out: "any", pas: "any", intl: "any", fi: "" };
+export const EMPTY_FILTERS = { q: "", style: "", prop: "any", eq: "", out: "any", pas: "any", lcc: "", intl: "any", fi: "" };
 
 export const isFiltered = (f) =>
   Object.keys(EMPTY_FILTERS).some((k) => f[k] !== EMPTY_FILTERS[k]);
 
 // Mirrors the builder: Equity Strategy only applies while Proprietary Active
-// can be on, and Fixed Income doesn't apply to Equity Only.
+// can be on, Large Cap Core Strategy while Passive can be on, and Fixed Income
+// doesn't apply to Equity Only.
 export const eqFilterActive = (f) => f.prop !== "off";
+export const lccFilterActive = (f) => f.pas !== "off";
 export const fiFilterActive = (f) => f.style !== "Equity Only";
 
 const toggleOk = (want, v) => want === "any" || (want === "on") === (v === 1);
@@ -81,6 +85,7 @@ export function filterConfigs(configs, f) {
       (!f.eq || !eqFilterActive(f) || c.eq === f.eq) &&
       toggleOk(f.out, c.out) &&
       toggleOk(f.pas, c.pas) &&
+      (!f.lcc || !lccFilterActive(f) || c.lcc === f.lcc) &&
       toggleOk(f.intl, c.intl) &&
       (!f.fi || !fiFilterActive(f) || c.fi === f.fi) &&
       matchesSearch(c, tokens)

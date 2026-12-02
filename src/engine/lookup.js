@@ -19,12 +19,12 @@ import data from "../data/combinations.json";
 
 // "|" never appears in any Style / Equity Strategy / Fixed Income value.
 const SEP = "|";
-const keyOf = (style, eq, prop, out, pas, intl, fi) =>
-  [style, eq, prop, out, pas, intl, fi].join(SEP);
+const keyOf = (style, eq, prop, out, pas, lcc, intl, fi) =>
+  [style, eq, prop, out, pas, lcc, intl, fi].join(SEP);
 
 const INDEX = new Map(
   data.configs.map((c) => [
-    keyOf(c.style, c.eq, c.prop, c.out, c.pas, c.intl, c.fi),
+    keyOf(c.style, c.eq, c.prop, c.out, c.pas, c.lcc, c.intl, c.fi),
     c,
   ])
 );
@@ -41,13 +41,16 @@ export function sheetStyleFor(effStyle, splitLabel) {
 }
 
 // ui = { effStyle, splitLabel, eqStrat, propActive, outsourced, passive,
-//        intlEffective, fi }
+//        lccEffective, intlEffective, fi }
+// lccEffective is the Large Cap Core (Passive Large Blend) vehicle:
+// "IVV" | "AVUS" | "IVV/AVUS"; ignored when Passive is off.
 // Returns { name, alt, weights } for a valid config, or null for an
 // incomplete one (no matching sheet row).
 export function lookupModel(ui) {
   const style = sheetStyleFor(ui.effStyle, ui.splitLabel);
   const isEQ = style === "Equity Only";
   const eq = ui.propActive ? ui.eqStrat : "—";
+  const lcc = ui.passive ? ui.lccEffective : "—";
   const fi = isEQ ? "N/A" : ui.fi;
   const cfg = INDEX.get(
     keyOf(
@@ -56,6 +59,7 @@ export function lookupModel(ui) {
       ui.propActive ? 1 : 0,
       ui.outsourced ? 1 : 0,
       ui.passive ? 1 : 0,
+      lcc,
       ui.intlEffective ? 1 : 0,
       fi
     )
