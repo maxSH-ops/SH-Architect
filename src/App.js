@@ -1,4 +1,4 @@
-// CorePlus Architect v13
+// CorePlus Architect v13.1
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -14,6 +14,7 @@
 // - v11: Model Catalog tab (header "Builder | Catalog") to browse/search all 1,335 spreadsheet models — filter by style, strategy toggles, equity strategy and fixed income; search by model name (incl. duplicate-numbered twins); expand a row for a sleeve donut + summary. Shared UI primitives moved to src/ui/, catalog in src/catalog/. Builder output verified unchanged across all 1,664 reachable UI states.
 // - v12: International can now be enabled at 15–30% equity (15/85, 20/80, 25/75, Conservative/30-70) at 5%, taken proportionally from the enabled CEA/LCY/Outsourced/Passive sleeves — the same rule every existing International model follows. Adds 180 models, numbered 91–135 in each of those four styles (models 1–90, including the duplicate-numbered twins, are unchanged). 10/90 still disallows International. Data regenerated from the updated combinations sheet.
 // - v13: Large Cap Core Strategy card (Custom style only, below Equity Strategy): IVV - 100% / AVUS - 100% / 50% IVV - 50% AVUS for the Passive Large Blend slot. Sleeve weights unchanged; AVUS uses the same class/category labels as IVV. Adds 1,584 models for the 14 custom splits + Conservative/Moderate/Aggressive (reachable via Custom 30/70, 60/40, 80/20), numbered in blocks after each style's last number: AVUS block, then IVV/AVUS block. Named style buttons and Equity Only always use IVV. Spreadsheet gains a "Large Cap Core Strategy" column.
+// - v13.1: Large Cap Core Strategy card also shown for Equity Only (the one style the Custom slider can't reach). Adds 32 models: Equity Only AVUS 31–46, IVV/AVUS 47–62. Conservative/Moderate/Aggressive buttons still hide the card.
 import { useState, useMemo, useCallback } from "react";
 import { lookupModel } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
@@ -24,7 +25,7 @@ const LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAasAAAB4CAYAAABM
 
 const CEA_MIN_VALUE=50000, BOND_MIN_VALUE=80000;
 const EQ_STRATS=["CEA","LCY","CEA/LCY"];
-const LCC_OPTS=[["IVV","IVV - 100%"],["AVUS","AVUS - 100%"],["IVV/AVUS","50% IVV - 50% AVUS"]];// Large Cap Core Strategy (Custom only)
+const LCC_OPTS=[["IVV","IVV - 100%"],["AVUS","AVUS - 100%"],["IVV/AVUS","50% IVV - 50% AVUS"]];// Large Cap Core Strategy (Custom + Equity Only)
 const FI_OPTS=["Sandhill Corporate Bond","AGG/IGSB","NYF"];
 
 // ═══ WEIGHT ENGINE (with residual-fill for gaps) ══════════════════════════
@@ -242,8 +243,10 @@ export default function App(){
   // International disabled & greyed out at 10/90 only; 15–30% equity allows it at 5% (v12).
   const intlForcedOff=currentEquityPct<=10;
   const intlEffective=intlForcedOff?false:intl;
-  // Large Cap Core (Passive Large Blend) vehicle is only selectable under Custom; named styles always use IVV.
-  const lccEffective=isCustom?lccStrat:"IVV";
+  // Large Cap Core (Passive Large Blend) vehicle is selectable under Custom and Equity Only (v13.1);
+  // Conservative/Moderate/Aggressive always use IVV (their AVUS models are reached via Custom 30/60/80).
+  const lccSelectable=isCustom||isEQ;
+  const lccEffective=lccSelectable?lccStrat:"IVV";
   // Resolve UI style → effective style for weight engine
   const {effStyle,splitLabel,customEq}=useMemo(()=>resolveStyle(style,customEqPct),[style,customEqPct]);
 
@@ -361,7 +364,7 @@ export default function App(){
               </div>
             </div></Panel>
             <Panel title="Equity Strategy"><div style={{display:"flex",borderRadius:6,overflow:"hidden",border:`1.5px solid ${propActive?C.border:C.borderLight}`,opacity:propActive?1:0.4,pointerEvents:propActive?"auto":"none",transition:"opacity 0.2s"}}>{EQ_STRATS.map((s,i)=><button key={s} onClick={()=>setEqStrat(s)} style={{flex:1,padding:"10px 6px",border:"none",cursor:"pointer",fontSize:12,fontWeight:eqStrat===s?700:400,fontFamily:"'Lato',sans-serif",background:eqStrat===s?C.navy:C.white,color:eqStrat===s?C.white:C.text,borderRight:i<2?`1.5px solid ${C.border}`:"none"}}>{s}</button>)}</div>{!propActive&&<div style={{fontSize:11,color:C.textMuted,marginTop:6,fontStyle:"italic"}}>Enable Proprietary Active to select</div>}</Panel>
-            {isCustom&&<Panel title="Large Cap Core Strategy"><div style={{display:"flex",borderRadius:6,overflow:"hidden",border:`1.5px solid ${passive?C.border:C.borderLight}`,opacity:passive?1:0.4,pointerEvents:passive?"auto":"none",transition:"opacity 0.2s"}}>{LCC_OPTS.map(([v,l],i)=><button key={v} onClick={()=>setLccStrat(v)} style={{flex:1,padding:"10px 6px",border:"none",cursor:"pointer",fontSize:12,lineHeight:1.3,textWrap:"balance",fontWeight:lccStrat===v?700:400,fontFamily:"'Lato',sans-serif",background:lccStrat===v?C.navy:C.white,color:lccStrat===v?C.white:C.text,borderRight:i<2?`1.5px solid ${C.border}`:"none"}}>{l}</button>)}</div>{!passive&&<div style={{fontSize:11,color:C.textMuted,marginTop:6,fontStyle:"italic"}}>Enable Passive to select</div>}</Panel>}
+            {lccSelectable&&<Panel title="Large Cap Core Strategy"><div style={{display:"flex",borderRadius:6,overflow:"hidden",border:`1.5px solid ${passive?C.border:C.borderLight}`,opacity:passive?1:0.4,pointerEvents:passive?"auto":"none",transition:"opacity 0.2s"}}>{LCC_OPTS.map(([v,l],i)=><button key={v} onClick={()=>setLccStrat(v)} style={{flex:1,padding:"10px 6px",border:"none",cursor:"pointer",fontSize:12,lineHeight:1.3,textWrap:"balance",fontWeight:lccStrat===v?700:400,fontFamily:"'Lato',sans-serif",background:lccStrat===v?C.navy:C.white,color:lccStrat===v?C.white:C.text,borderRight:i<2?`1.5px solid ${C.border}`:"none"}}>{l}</button>)}</div>{!passive&&<div style={{fontSize:11,color:C.textMuted,marginTop:6,fontStyle:"italic"}}>Enable Passive to select</div>}</Panel>}
             <Panel title="Fixed Income"><div style={{opacity:isEQ?0.4:1,pointerEvents:isEQ?"none":"auto"}}><div style={{display:"flex",flexDirection:"column",gap:5}}>{FI_OPTS.map(f=><label key={f} onClick={()=>!isEQ&&setFi(f)} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderRadius:6,cursor:isEQ?"default":"pointer",background:fi===f&&!isEQ?"rgba(0,68,101,0.04)":"transparent",border:`1.5px solid ${fi===f&&!isEQ?C.navy:"transparent"}`}}><div style={{width:16,height:16,borderRadius:8,boxSizing:"border-box",border:fi===f&&!isEQ?`5px solid ${C.navy}`:`2px solid ${C.border}`,background:C.white}}/><span style={{fontSize:13,fontWeight:fi===f&&!isEQ?600:400}}>{f}</span></label>)}</div></div>{isEQ&&<div style={{fontSize:11,color:C.textMuted,marginTop:6,fontStyle:"italic"}}>Not applicable for Equity Only</div>}{model.bw&&!isEQ&&<div style={{marginTop:10,padding:"9px 12px",borderRadius:6,background:"#fef2f2",border:"1px solid #fecaca",color:C.danger,fontSize:12,fontWeight:600}}>⚠ {model.bw}</div>}</Panel>
           </div>
           <div style={{display:"flex",flexDirection:"column",gap:16}}>
@@ -392,7 +395,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v13</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v13.1</div>
       </div>
     </div>
   );

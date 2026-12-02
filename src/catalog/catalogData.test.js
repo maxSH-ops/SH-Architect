@@ -52,7 +52,7 @@ test("equity strategy is ignored while Proprietary Active is off (mirrors the bu
 });
 
 test("fixed income is ignored for Equity Only (mirrors the builder)", () => {
-  expect(run({ style: "Equity Only", fi: "NYF" })).toHaveLength(30);
+  expect(run({ style: "Equity Only", fi: "NYF" })).toHaveLength(all.filter((c) => c.style === "Equity Only").length);
 });
 
 test("International is never on at 10/90, and is 5% at 15–50% equity", () => {
@@ -71,7 +71,7 @@ test("search: exact model number, split label, case, twins", () => {
   expect(names(run({ q: "Moderate 42" }))).toEqual(["CorePlus Moderate 42"]);
   expect(names(run({ q: "moderate 4" }))).toEqual(["CorePlus Moderate 4"]);
   expect(run({ q: "15/85" })).toHaveLength(all.filter((c) => c.style === "15/85").length);
-  expect(run({ q: "  EQUITY   only " })).toHaveLength(30);
+  expect(run({ q: "  EQUITY   only " })).toHaveLength(all.filter((c) => c.style === "Equity Only").length);
   // A bare number is the model number, in every style (split labels don't count).
   const n85 = run({ q: "85" });
   expect(n85.length).toBeGreaterThan(0);
@@ -109,11 +109,10 @@ test("Large Cap Core filter matches the raw data and is ignored while Passive is
   expect(all.filter((c) => c.pas === 0).every((c) => c.lcc === "—")).toBe(true);
 });
 
-test("AVUS models: same weights as their IVV model, numbered in blocks, never Equity Only", () => {
+test("AVUS models: every style, same weights as their IVV model, numbered in blocks", () => {
   const key = (c, lcc) => [c.style, c.eq, c.prop, c.out, c.pas, lcc, c.intl, c.fi].join("|");
   const byKey = new Map(all.map((c) => [key(c, c.lcc), c]));
-  expect(all.some((c) => c.style === "Equity Only" && c.lcc !== "IVV" && c.lcc !== "—")).toBe(false);
-  for (const style of STYLE_OPTIONS.filter((s) => s !== "Equity Only")) {
+  for (const style of STYLE_OPTIONS) {
     const ivv = all.filter((c) => c.style === style && c.lcc === "IVV").sort((a, b) => modelNumber(a.name) - modelNumber(b.name));
     const start = Math.max(...all.filter((c) => c.style === style && c.lcc !== "AVUS" && c.lcc !== "IVV/AVUS")
       .flatMap((c) => [c.name, ...(c.alt || [])]).map(modelNumber)) + 1;
