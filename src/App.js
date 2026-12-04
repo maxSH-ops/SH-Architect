@@ -1,4 +1,4 @@
-// CorePlus Architect v13.1
+// CorePlus Architect v13.2
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -15,6 +15,7 @@
 // - v12: International can now be enabled at 15–30% equity (15/85, 20/80, 25/75, Conservative/30-70) at 5%, taken proportionally from the enabled CEA/LCY/Outsourced/Passive sleeves — the same rule every existing International model follows. Adds 180 models, numbered 91–135 in each of those four styles (models 1–90, including the duplicate-numbered twins, are unchanged). 10/90 still disallows International. Data regenerated from the updated combinations sheet.
 // - v13: Large Cap Core Strategy card (Custom style only, below Equity Strategy): IVV - 100% / AVUS - 100% / 50% IVV - 50% AVUS for the Passive Large Blend slot. Sleeve weights unchanged; AVUS uses the same class/category labels as IVV. Adds 1,584 models for the 14 custom splits + Conservative/Moderate/Aggressive (reachable via Custom 30/70, 60/40, 80/20), numbered in blocks after each style's last number: AVUS block, then IVV/AVUS block. Named style buttons and Equity Only always use IVV. Spreadsheet gains a "Large Cap Core Strategy" column.
 // - v13.1: Large Cap Core Strategy card also shown for Equity Only (the one style the Custom slider can't reach). Adds 32 models: Equity Only AVUS 31–46, IVV/AVUS 47–62. Conservative/Moderate/Aggressive buttons still hide the card.
+// - v13.2: PDF export drops the Class column from the Allocation Summary table (Category, Ticker, Weight, Dollar Value remain). On-screen builder table unchanged.
 import { useState, useMemo, useCallback } from "react";
 import { lookupModel } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
@@ -294,7 +295,7 @@ export default function App(){
   const ce=Object.entries(model.cm).filter(([,v])=>v>0);
 
   const handlePDF=useCallback(()=>{
-    const trs=model.rows.filter(r=>r.w>0).map(r=>`<tr><td style="p:6px 12px;padding:6px 12px;border-bottom:1px solid #e0e0e0">${r.cls}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;color:#5a6a7a">${r.cat}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;font-weight:700;color:#004465">${r.ticker}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right;font-weight:700">${fmtPct(r.w)}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right">${fmt(r.dv)}</td></tr>`).join("");
+    const trs=model.rows.filter(r=>r.w>0).map(r=>`<tr><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;color:#5a6a7a">${r.cat}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;font-weight:700;color:#004465">${r.ticker}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right;font-weight:700">${fmtPct(r.w)}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right">${fmt(r.dv)}</td></tr>`).join("");
     const leg=ce.map(([c,w])=>`<div style="display:flex;justify-content:space-between;margin:2px 0"><span>${c}</span><span style="font-weight:700;color:#004465">${(w*100).toFixed(1)}%</span></div>`).join("");
     const strats=[propActive?`Proprietary Active (${eqStrat})`:null,outsourced?"Outsourced Active":null,passive?(lccEffective==="IVV"?"Passive":`Passive (${lccEffective})`):null,intlEffective?"International":null].filter(Boolean).join(" · ");
     const styleLabel=isCustom?`Custom ${customEqPct}/${100-customEqPct}`:style;
@@ -302,7 +303,7 @@ export default function App(){
     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #d0ac2b;padding-bottom:16px;margin-bottom:20px"><div style="display:flex;align-items:center;gap:16px"><img src="${LOGO_SRC}" style="height:36px"/><div style="font-size:18px;color:#004465;font-weight:300">CorePlus Portfolio Summary</div></div><div style="text-align:right"><div style="font-size:10px;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.1em">Model</div><div style="font-size:15px;font-weight:700;color:#004465">${model.mn}</div></div></div>
     <div style="display:flex;gap:32px;margin-bottom:20px"><div style="flex:1"><div style="font-size:9px;color:#d0ac2b;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:6px">Account Details</div><div style="margin-bottom:4px"><span style="color:#5a6a7a">Account:</span> <strong>${accountName||"—"}</strong></div><div style="margin-bottom:4px"><span style="color:#5a6a7a">Market Value:</span> <strong>${fmt(totalMV)}</strong></div><div style="margin-bottom:4px"><span style="color:#5a6a7a">Style:</span> <strong>${styleLabel}</strong></div><div><span style="color:#5a6a7a">Strategies:</span> ${strats}</div></div><div style="width:220px"><div style="font-size:9px;color:#d0ac2b;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:6px">Category Breakdown</div>${leg}</div></div>
     <div style="font-size:9px;color:#d0ac2b;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:8px">Allocation Summary</div>
-    <table><thead><tr><th>Class</th><th>Category</th><th>Ticker</th><th style="text-align:right">Weight</th><th style="text-align:right">Dollar Value</th></tr></thead><tbody>${trs}</tbody><tfoot><tr style="border-top:2px solid #004465;font-weight:900"><td colspan="3" style="padding:8px 12px">Total</td><td style="padding:8px 12px;text-align:right;color:${model.tw>=0.999&&model.tw<=1.001?"#004465":"#b5342b"}">${fmtPct(model.tw)}</td><td style="padding:8px 12px;text-align:right;color:#004465">${fmt(model.td)}</td></tr></tfoot></table>
+    <table><thead><tr><th>Category</th><th>Ticker</th><th style="text-align:right">Weight</th><th style="text-align:right">Dollar Value</th></tr></thead><tbody>${trs}</tbody><tfoot><tr style="border-top:2px solid #004465;font-weight:900"><td colspan="2" style="padding:8px 12px">Total</td><td style="padding:8px 12px;text-align:right;color:${model.tw>=0.999&&model.tw<=1.001?"#004465":"#b5342b"}">${fmtPct(model.tw)}</td><td style="padding:8px 12px;text-align:right;color:#004465">${fmt(model.td)}</td></tr></tfoot></table>
     <div style="position:fixed;bottom:0.75in;left:0.75in;right:0.75in;border-top:1px solid #d4dae2;padding-top:8px;font-size:9px;color:#5a6a7a;display:flex;justify-content:space-between"><span>Sandhill Investment Management · 40 Fountain Plaza Suite 1300, Buffalo, NY 14202</span><span>Generated ${new Date().toLocaleDateString()}</span></div>
     <div style="position:fixed;bottom:0.4in;left:0.75in;right:0.75in;font-size:7.5px;color:#9eacb8">This document is for informational purposes only and does not constitute investment advice. Past performance is not indicative of future results. Sandhill Investment Management is a registered investment advisor.</div></body></html>`;
     const w=window.open("","_blank");if(w){w.document.write(html);w.document.close();setTimeout(()=>w.print(),300);}
@@ -395,7 +396,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v13.1</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v13.2</div>
       </div>
     </div>
   );
