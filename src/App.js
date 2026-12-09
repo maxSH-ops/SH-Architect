@@ -1,4 +1,4 @@
-// CorePlus Architect v13.2
+// CorePlus Architect v13.3
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -16,6 +16,7 @@
 // - v13: Large Cap Core Strategy card (Custom style only, below Equity Strategy): IVV - 100% / AVUS - 100% / 50% IVV - 50% AVUS for the Passive Large Blend slot. Sleeve weights unchanged; AVUS uses the same class/category labels as IVV. Adds 1,584 models for the 14 custom splits + Conservative/Moderate/Aggressive (reachable via Custom 30/70, 60/40, 80/20), numbered in blocks after each style's last number: AVUS block, then IVV/AVUS block. Named style buttons and Equity Only always use IVV. Spreadsheet gains a "Large Cap Core Strategy" column.
 // - v13.1: Large Cap Core Strategy card also shown for Equity Only (the one style the Custom slider can't reach). Adds 32 models: Equity Only AVUS 31–46, IVV/AVUS 47–62. Conservative/Moderate/Aggressive buttons still hide the card.
 // - v13.2: PDF export drops the Class column from the Allocation Summary table (Category, Ticker, Weight, Dollar Value remain). On-screen builder table unchanged.
+// - v13.3: The source spreadsheet is now the single source of truth for every model's holdings: All Combinations gains one % column per security (CEA … Cash/Equiv - TBIL), a Securities tab supplies each security's class/category/sleeve and display order, and a Security Splits tab documents the split rules (reference only). The builder reads holdings from the sheet instead of splitting sleeves in code; the code split remains only for incomplete (sub-100%) configs. Verified across all 3,520 builder states: identical except 35 models (90/10 and Equity Only with 50% IVV - 50% AVUS) whose exact x.x5 values now round up as in Excel: IVV/AVUS 15.75% shows 15.8% (was 15.7%), Large Cap Core total 42.75% shows 42.8% (was 42.7%); the old code's floating-point math landed just below. Dollar values unchanged.
 import { useState, useMemo, useCallback } from "react";
 import { lookupModel } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
@@ -138,6 +139,8 @@ function computeWeights(style,hasCEA,hasLCY,outOn,pasOn,intlOn,customEq){
   } else if(pasOn){pasPct=residual;}
   return applyIntlRedistribution({ceaPct,lcyPct,outPct,pasPct,intlPct,fixPct,cashPct},style,customEq);
 }
+// Code-side security splits (applyLcc, getPasSplits): used ONLY for incomplete (sub-100%) configs.
+// Every valid model's holdings come from the source sheet's security columns (v13.3).
 // Large Cap Core Strategy: swap the Passive Large Blend slot (IVV) for AVUS, or split it 50/50.
 // AVUS carries the same class/category labels as IVV for now. Sleeve weights are unchanged.
 function applyLcc(splits,lcc){
@@ -272,18 +275,23 @@ export default function App(){
     else if(intlPct<10){ss.intl={ok:true,msg:`Reduced to ${intlPct}% at this risk level`};}
     else{ss.intl={ok:true,msg:"OK!"};}
 
+    // Valid models: holdings (ticker, class, category, weight) come straight from the
+    // sheet's security columns. Incomplete configs: legacy code split below.
     const rows=[];
-    if(ceaPct>0)rows.push({cls:"All Cap Core",cat:"All Cap Core",ticker:"CEA",w:ceaPct/100});
-    if(lcyPct>0)rows.push({cls:"Large Cap Core",cat:"Large Cap Core",ticker:"LCY",w:lcyPct/100});
-    if(outPct>0){rows.push({cls:"Active Large Value",cat:"Large Cap Value",ticker:"PVAL",w:outPct/200});rows.push({cls:"Active US Core",cat:"Large Cap Core",ticker:"FFLC",w:outPct/200});}
-    for(const s of applyLcc(getPasSplits(effStyle,pasPct,customEq),lccEffective))if(s.w>0)rows.push({cls:s.l,cat:s.c,ticker:s.t,w:s.w/100});
-    if(intlPct>0)rows.push({cls:"International",cat:"International",ticker:"VEU",w:intlPct/100});
-    if(!isEQ){
-      if(fi==="Sandhill Corporate Bond")rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"Sandhill Corporate Bond",w:fixPct/100});
-      else if(fi==="AGG/IGSB"){rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"AGG",w:fixPct*0.6/100});rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"IGSB",w:fixPct*0.4/100});}
-      else rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"NYF",w:fixPct/100});
+    if(hit){for(const h of hit.holdings)if(h.w>0)rows.push({cls:h.cls,cat:h.cat,ticker:h.ticker,w:h.w/100});}
+    else{
+      if(ceaPct>0)rows.push({cls:"All Cap Core",cat:"All Cap Core",ticker:"CEA",w:ceaPct/100});
+      if(lcyPct>0)rows.push({cls:"Large Cap Core",cat:"Large Cap Core",ticker:"LCY",w:lcyPct/100});
+      if(outPct>0){rows.push({cls:"Active Large Value",cat:"Large Cap Value",ticker:"PVAL",w:outPct/200});rows.push({cls:"Active US Core",cat:"Large Cap Core",ticker:"FFLC",w:outPct/200});}
+      for(const s of applyLcc(getPasSplits(effStyle,pasPct,customEq),lccEffective))if(s.w>0)rows.push({cls:s.l,cat:s.c,ticker:s.t,w:s.w/100});
+      if(intlPct>0)rows.push({cls:"International",cat:"International",ticker:"VEU",w:intlPct/100});
+      if(!isEQ){
+        if(fi==="Sandhill Corporate Bond")rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"Sandhill Corporate Bond",w:fixPct/100});
+        else if(fi==="AGG/IGSB"){rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"AGG",w:fixPct*0.6/100});rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"IGSB",w:fixPct*0.4/100});}
+        else rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"NYF",w:fixPct/100});
+      }
+      if(cashPct>0)rows.push({cls:"Cash Equivalent",cat:"Cash & Equiv",ticker:"Cash/Equiv - TBIL",w:cashPct/100});
     }
-    if(cashPct>0)rows.push({cls:"Cash Equivalent",cat:"Cash & Equiv",ticker:"Cash/Equiv - TBIL",w:cashPct/100});
     const enriched=rows.map(r=>({...r,dv:r.w*totalMV}));
     const tw=enriched.reduce((s,r)=>s+r.w,0),td=enriched.reduce((s,r)=>s+r.dv,0);
     const bw=enriched.find(r=>r.ticker==="Sandhill Corporate Bond");
@@ -396,7 +404,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v13.2</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v13.3</div>
       </div>
     </div>
   );

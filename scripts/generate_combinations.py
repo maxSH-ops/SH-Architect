@@ -17,7 +17,12 @@ Default source path (Sandhill "Client Service" share):
 
 Output: src/data/combinations.json  (relative to the repo root)
 
-The "All Combinations" tab is authoritative. Its Summary tab is known to be
+The "All Combinations" tab is authoritative: model names, sleeve weights
+(CEA % ... Cash %) and, after Status, one column per security holding each
+model's % in that security. The "Securities" tab lists those security columns
+in display order with their Class / Category / sleeve. Per row, the securities
+of each sleeve must add up to that sleeve's % or generation fails. The
+"Security Splits" tab is documentation only and is not read here. Its Summary tab is known to be
 internally inconsistent (claims 1,605 rows / lists a 60/40 split that isn't in
 the data) and is intentionally ignored here.
 """
@@ -27,6 +32,8 @@ import xml.etree.ElementTree as ET
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 DEFAULT_XLSX = r"U:\Client Service\CorePlus_All_Combinations_Updated.xlsx"
 DATA_SHEET_NAME = "All Combinations"
+SECURITIES_SHEET_NAME = "Securities"
+NON_KEY_COLS = ["Model Name", "Total %", "Status"]
 
 KEY_COLS = ["Style", "Equity Strategy", "Proprietary Active",
             "Outsourced Active", "Passive", "Large Cap Core Strategy",
@@ -49,7 +56,7 @@ def _col_idx(ref):
     return n - 1
 
 
-def _read_workbook(path):
+def _read_workbook(path, sheet_name=DATA_SHEET_NAME):
     z = zipfile.ZipFile(path)
     # Excel writes a shared-strings table; some tools (e.g. openpyxl) write
     # inline strings instead and omit it, so it's optional.
@@ -75,7 +82,9 @@ def _read_workbook(path):
         elif not target.startswith("xl/"):
             target = "xl/" + target
         name_to_part[s.attrib["name"]] = target
-    part = name_to_part[DATA_SHEET_NAME]
+    if sheet_name not in name_to_part:
+        raise ValueError(f"{os.path.basename(path)} has no {sheet_name!r} tab")
+    part = name_to_part[sheet_name]
 
     rows = []
     for r in ET.fromstring(z.read(part)).iter(NS + "row"):
@@ -107,6 +116,10 @@ def _num(x):
     return float(x) if x not in ("", "—", "N/A") else 0.0
 
 
+def _compact(v):
+    return int(v) if v == int(v) else v
+
+
 def _model_number(name):
     return int(_norm(name).split()[-1])
 
@@ -123,6 +136,23 @@ def build(path):
         return row[i] if len(row) > i else None
 
     data = [r for r in rows[1:] if _norm(get(r, "Model Name"))]
+
+    # Security columns, in display order, from the Securities tab.
+    sec_rows = [r for r in _read_workbook(path, SECURITIES_SHEET_NAME)[1:] if r and _norm(r[0])]
+    securities = []
+    for r in sec_rows:
+        ticker, cls, cat, sleeve = (_norm(r[i]) if len(r) > i else "" for i in range(4))
+        if sleeve not in WEIGHT_COLS:
+            raise ValueError(f"Securities tab: {ticker!r} has unknown sleeve {sleeve!r}")
+        if ticker not in col:
+            raise ValueError(f"Securities tab: no {ticker!r} column on {DATA_SHEET_NAME}")
+        securities.append({"ticker": ticker, "class": cls, "category": cat,
+                           "sleeve": WEIGHT_ORDER[WEIGHT_COLS.index(sleeve)]})
+    tickers = [s["ticker"] for s in securities]
+    known = set(KEY_COLS) | set(WEIGHT_COLS) | set(NON_KEY_COLS) | set(tickers)
+    unknown = [h for h in header if _norm(h) and h not in known]
+    if unknown:
+        raise ValueError(f"{DATA_SHEET_NAME} columns missing from the Securities tab: {unknown}")
 
     # Group identical input configurations (the sheet contains duplicate model
     # NUMBERS for allocations that collapse to the same weights). Weights are
@@ -145,6 +175,14 @@ def build(path):
         total = round(sum(weights), 4)
         if abs(total - 100) > 0.01:
             raise ValueError(f"Config {key} weights sum to {total}, expected 100")
+        holdings = [_num(get(canon, t)) for t in tickers]
+        for wi, sleeve in enumerate(WEIGHT_ORDER):
+            got = sum(h for h, s in zip(holdings, securities) if s["sleeve"] == sleeve)
+            if abs(got - weights[wi]) > 1e-6:
+                raise ValueError(f"{_norm(get(canon, 'Model Name'))}: {sleeve} securities sum to {got}, sleeve is {weights[wi]}")
+        for m in members[1:]:
+            if [_num(get(m, c)) for c in WEIGHT_COLS + tickers] != weights + holdings:
+                raise ValueError(f"Twins {_norm(get(canon, 'Model Name'))} / {_norm(get(m, 'Model Name'))} differ")
         rec = {
             "style": style,
             "eq": eq,
@@ -155,6 +193,7 @@ def build(path):
             "intl": 1 if intl == "ON" else 0,
             "fi": fi,
             "w": weights,
+            "s": [_compact(h) for h in holdings],
             "name": _norm(get(canon, "Model Name")),
         }
         alts = [_norm(get(r, "Model Name")) for r in members[1:]]
@@ -170,6 +209,7 @@ def build(path):
             "distinctConfigs": len(configs),
             "twins": sum(1 for c in configs if "alt" in c),
             "weightOrder": WEIGHT_ORDER,
+            "securities": securities,
         },
         "configs": configs,
     }

@@ -7,9 +7,10 @@
 // source-of-truth spreadsheet, bundled as src/data/combinations.json by
 // scripts/generate_combinations.py.
 //
-// The lookup returns the seven aggregate sleeve weights and the model name.
-// Ticker-level expansion (Passive -> IVV/IVW/IJH, Outsourced -> PVAL/FFLC,
-// Fixed Income -> AGG/IGSB, ...) and dollar-minimum validation stay in the app.
+// The lookup returns the model name, the seven aggregate sleeve weights and the
+// security-level holdings (ticker, class, category, %), all from the sheet: the
+// holdings come from its per-security columns, labelled and ordered by its
+// Securities tab (data.meta.securities). Dollar-minimum validation stays in the app.
 //
 // Configurations that don't sum to 100% (most strategies toggled off) have no
 // sheet row; lookupModel returns null for those and the caller keeps its
@@ -31,6 +32,11 @@ const INDEX = new Map(
 
 export const combinationsMeta = data.meta;
 export const allConfigs = data.configs;
+export const securities = data.meta.securities;
+
+// Holdings for a config, in display order, zero weights included; w is in %.
+export const holdingsOf = (cfg) =>
+  securities.map((s, i) => ({ ticker: s.ticker, cls: s.class, cat: s.category, sleeve: s.sleeve, w: cfg.s[i] }));
 
 // Map the UI's effective style (from resolveStyle) to the spreadsheet's Style
 // column: synthetic custom splits carry a "10/90"-style label; everything else
@@ -44,7 +50,7 @@ export function sheetStyleFor(effStyle, splitLabel) {
 //        lccEffective, intlEffective, fi }
 // lccEffective is the Large Cap Core (Passive Large Blend) vehicle:
 // "IVV" | "AVUS" | "IVV/AVUS"; ignored when Passive is off.
-// Returns { name, alt, weights } for a valid config, or null for an
+// Returns { name, alt, weights, holdings } for a valid config, or null for an
 // incomplete one (no matching sheet row).
 export function lookupModel(ui) {
   const style = sheetStyleFor(ui.effStyle, ui.splitLabel);
@@ -78,5 +84,6 @@ export function lookupModel(ui) {
       fixedIncome: w[5],
       cash: w[6],
     },
+    holdings: holdingsOf(cfg),
   };
 }
