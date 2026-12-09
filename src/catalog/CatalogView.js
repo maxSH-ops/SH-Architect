@@ -1,9 +1,11 @@
 // Model Catalog: browse/search all spreadsheet model configurations.
 // Filters mirror the builder's controls; the table shows each model's sleeve
-// weights, and clicking a row expands a donut + strategy summary.
+// weights, and clicking a row expands a donut + strategy summary with the
+// model's security-level holdings (from the sheet's security columns) beneath.
 import { Fragment, memo, useMemo, useState } from "react";
 import { C, inp } from "../ui/theme";
 import { Donut, Lbl, SecLbl } from "../ui/components";
+import { holdingsOf } from "../engine/lookup";
 import {
   EMPTY_FILTERS, EQ_OPTIONS, FI_OPTIONS, LCC_OPTIONS, SLEEVES, SORTED_CONFIGS, STYLE_OPTIONS,
   eqFilterActive, fiFilterActive, lccFilterActive, filterConfigs, fmtWeight, isFiltered, modelNumber, styleLabel,
@@ -20,6 +22,9 @@ const cell = { padding: "10px 12px", fontSize: 13, color: C.text, whiteSpace: "n
 const th = { padding: "9px 12px", fontSize: 10, textTransform: "uppercase", letterSpacing: "0.1em", color: C.textMuted, fontWeight: 700, whiteSpace: "nowrap" };
 const srOnly = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" };
 const SLEEVE_IDX = Object.fromEntries(SLEEVES.map((s) => [s.key, s.idx]));
+const SLEEVE_BY_KEY = Object.fromEntries(SLEEVES.map((s) => [s.key, s]));
+const hCell = { padding: "7px 12px", fontSize: 12.5, color: C.text, whiteSpace: "nowrap", borderBottom: `1px solid ${C.borderLight}` };
+const tickerPill = { fontSize: 12, fontWeight: 700, background: "rgba(0,68,101,0.06)", padding: "3px 8px", borderRadius: 4, color: C.navy };
 const EQUITY_KEYS = ["cea", "lcy", "outsourced", "passive", "international"];
 const swatch = (color) => ({ display: "inline-block", width: 8, height: 8, borderRadius: 2, background: color, marginRight: 6, verticalAlign: "middle" });
 
@@ -46,6 +51,44 @@ function Field({ label, note, children }) {
   );
 }
 
+function Holdings({ c }) {
+  const holdings = holdingsOf(c).filter((h) => h.w > 0);
+  const total = holdings.reduce((sum, h) => sum + h.w, 0);
+  return (
+    <div style={{ padding: "0 22px 18px" }}>
+      <div style={{ borderTop: `1px solid ${C.borderLight}`, paddingTop: 14 }}>
+        <Lbl>Holdings</Lbl>
+        <table style={{ borderCollapse: "collapse", width: "100%", maxWidth: 760 }}>
+          <thead>
+            <tr style={{ borderBottom: `2px solid ${C.gold}` }}>
+              {["Ticker", "Class", "Category", "Sleeve", "Weight"].map((h) => (
+                <th key={h} scope="col" style={{ ...th, padding: "7px 12px", textAlign: h === "Weight" ? "right" : "left" }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {holdings.map((h) => (
+              <tr key={h.ticker}>
+                <td style={hCell}><span style={tickerPill}>{h.ticker}</span></td>
+                <td style={{ ...hCell, fontWeight: 600 }}>{h.cls}</td>
+                <td style={{ ...hCell, color: C.textMuted }}>{h.cat}</td>
+                <td style={hCell}><span style={swatch(SLEEVE_BY_KEY[h.sleeve].color)} />{SLEEVE_BY_KEY[h.sleeve].label}</td>
+                <td style={{ ...hCell, textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{fmtWeight(h.w)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr style={{ borderTop: `2px solid ${C.navy}` }}>
+              <td colSpan={4} style={{ ...hCell, borderBottom: "none", fontWeight: 900 }}>Total</td>
+              <td style={{ ...hCell, borderBottom: "none", textAlign: "right", fontWeight: 900, color: C.navy, fontVariantNumeric: "tabular-nums" }}>{fmtWeight(total)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function Detail({ c }) {
   const entries = SLEEVES.filter((s) => c.w[s.idx] > 0).map((s) => [s.label, c.w[s.idx] / 100]);
   const equity = EQUITY_KEYS.reduce((sum, k) => sum + c.w[SLEEVE_IDX[k]], 0);
@@ -57,6 +100,7 @@ function Detail({ c }) {
     [c.intl === 1, "International"],
   ];
   return (
+    <>
     <div style={{ display: "flex", gap: 32, alignItems: "center", padding: "18px 22px" }}>
       <Donut entries={entries} colors={SLEEVE_COLORS} tw={1} />
       <div style={{ display: "flex", flexDirection: "column", gap: 7, width: 230 }}>
@@ -89,6 +133,8 @@ function Detail({ c }) {
         </div>
       </div>
     </div>
+    <Holdings c={c} />
+    </>
   );
 }
 

@@ -40,8 +40,8 @@ export const SLEEVES = [
   { key: "cash", label: "Cash", color: "#e87ba4" },
 ].map((s) => ({ ...s, idx: combinationsMeta.weightOrder.indexOf(s.key) }));
 
-// 12.5 -> "12.5%", 1.875 -> "1.875%", 30 -> "30%".
-export const fmtWeight = (x) => `${Number(x.toFixed(3))}%`;
+// Exact sheet values: 12.5 -> "12.5%", 1.875 -> "1.875%", 0.65625 -> "0.65625%", 30 -> "30%".
+export const fmtWeight = (x) => `${Number(x.toFixed(5))}%`;
 
 // Toggle filters are "any" | "on" | "off"; eq/style/fi are "" (any) or a value.
 export const EMPTY_FILTERS = { q: "", style: "", prop: "any", eq: "", out: "any", pas: "any", lcc: "", intl: "any", fi: "" };

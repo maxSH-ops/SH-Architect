@@ -1,4 +1,4 @@
-// CorePlus Architect v13.3
+// CorePlus Architect v13.4
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -17,6 +17,7 @@
 // - v13.1: Large Cap Core Strategy card also shown for Equity Only (the one style the Custom slider can't reach). Adds 32 models: Equity Only AVUS 31–46, IVV/AVUS 47–62. Conservative/Moderate/Aggressive buttons still hide the card.
 // - v13.2: PDF export drops the Class column from the Allocation Summary table (Category, Ticker, Weight, Dollar Value remain). On-screen builder table unchanged.
 // - v13.3: The source spreadsheet is now the single source of truth for every model's holdings: All Combinations gains one % column per security (CEA … Cash/Equiv - TBIL), a Securities tab supplies each security's class/category/sleeve and display order, and a Security Splits tab documents the split rules (reference only). The builder reads holdings from the sheet instead of splitting sleeves in code; the code split remains only for incomplete (sub-100%) configs. Verified across all 3,520 builder states: identical except 35 models (90/10 and Equity Only with 50% IVV - 50% AVUS) whose exact x.x5 values now round up as in Excel: IVV/AVUS 15.75% shows 15.8% (was 15.7%), Large Cap Core total 42.75% shows 42.8% (was 42.7%); the old code's floating-point math landed just below. Dollar values unchanged.
+// - v13.4: Catalog row detail shows the model's Holdings (ticker, class, category, sleeve, exact weight) under the donut, straight from the sheet's security columns. Catalog weights now display exactly (up to 5 decimals, e.g. 0.65625%).
 import { useState, useMemo, useCallback } from "react";
 import { lookupModel } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
@@ -404,7 +405,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v13.3</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v13.4</div>
       </div>
     </div>
   );

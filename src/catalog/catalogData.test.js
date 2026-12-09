@@ -100,6 +100,8 @@ test("weight formatting", () => {
   expect(fmtWeight(30)).toBe("30%");
   expect(fmtWeight(12.5)).toBe("12.5%");
   expect(fmtWeight(1.875)).toBe("1.875%");
+  expect(fmtWeight(0.65625)).toBe("0.65625%");
+  expect(fmtWeight(99.99999999999999)).toBe("100%");
 });
 
 test("Large Cap Core filter matches the raw data and is ignored while Passive is off", () => {
