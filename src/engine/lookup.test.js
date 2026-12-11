@@ -42,6 +42,16 @@ test("IVV / AVUS holdings match the Large Cap Core Strategy", () => {
   }
 });
 
+test("Equity Only models hold no cash; balanced models keep 2%", () => {
+  const cash = data.meta.weightOrder.indexOf("cash");
+  for (const c of allConfigs) expect([c.name, c.w[cash]]).toEqual([c.name, c.style === "Equity Only" ? 0 : 2]);
+  const held = (name) => Object.fromEntries(holdingsOf(allConfigs.find((c) => c.name === name)).filter((h) => h.w > 0).map((h) => [h.ticker, h.w]));
+  // Former cash models: Outsourced + Passive split the 2% (1/1); otherwise it all goes to the one that's on.
+  expect(held("CorePlus Equity Only 2")).toEqual({ PVAL: 22.5, FFLC: 22.5, IVV: 31.5, IVW: 9, IJH: 4.5, VEU: 10 });
+  expect(held("CorePlus Equity Only 29")).toEqual({ PVAL: 50, FFLC: 50 });
+  expect(held("CorePlus Equity Only 62")).toEqual({ IVV: 35, AVUS: 35, IVW: 20, IJH: 10 });
+});
+
 test("lookupModel returns the sheet's holdings", () => {
   const m = lookupModel({ effStyle: "__CUSTOM__", splitLabel: "10/90", eqStrat: "LCY", propActive: true, outsourced: false,
     passive: true, lccEffective: "AVUS", intlEffective: false, fi: "Sandhill Corporate Bond" });

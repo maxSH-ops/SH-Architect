@@ -1,4 +1,4 @@
-// CorePlus Architect v14
+// CorePlus Architect v14.1
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -19,6 +19,7 @@
 // - v13.3: The source spreadsheet is now the single source of truth for every model's holdings: All Combinations gains one % column per security (CEA … Cash/Equiv - TBIL), a Securities tab supplies each security's class/category/sleeve and display order, and a Security Splits tab documents the split rules (reference only). The builder reads holdings from the sheet instead of splitting sleeves in code; the code split remains only for incomplete (sub-100%) configs. Verified across all 3,520 builder states: identical except 35 models (90/10 and Equity Only with 50% IVV - 50% AVUS) whose exact x.x5 values now round up as in Excel: IVV/AVUS 15.75% shows 15.8% (was 15.7%), Large Cap Core total 42.75% shows 42.8% (was 42.7%); the old code's floating-point math landed just below. Dollar values unchanged.
 // - v13.4: Catalog row detail shows the model's Holdings (ticker, class, category, sleeve, exact weight) under the donut, straight from the sheet's security columns. Catalog weights now display exactly (up to 5 decimals, e.g. 0.65625%).
 // - v14: Allocation Summary (builder, PDF, catalog Holdings) drops Class and gains a Name column (from the sheet's Securities tab) between Category and Ticker. Custom slider runs to 100/0 (steps 10/90 … 90/10, then 100/0; there are no 95/5 models), and 100/0 routes to the Equity Only models; Equity Only behaviour (FI n/a, "Equity" stat) now follows the effective style. Large Cap Core Strategy card is Custom-only again — Equity Only AVUS models are reached via Custom 100/0. Cash ticker TBIL → SGOV; Sandhill Corporate Bond ticker → CB. Weights and model names unchanged.
+// - v14.1: Equity Only models hold no cash. The 14 Equity Only models that held 2% SGOV (all with Proprietary Active off) now put it into Outsourced Active and Passive (+1% each when both are on; +2% to whichever one is on otherwise), split within the sleeve as usual (PVAL/FFLC 50/50; Passive 70/20/10). Model names and numbers unchanged; balanced models keep their 2% cash. Incomplete Equity Only previews no longer add cash either.
 import { useState, useMemo, useCallback } from "react";
 import { lookupModel, securityName } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
@@ -124,7 +125,7 @@ function applyIntlRedistribution(w,style,customEq){
 
 function computeWeights(style,hasCEA,hasLCY,outOn,pasOn,intlOn,customEq){
   const isEQ=style==="Equity Only",anyP=hasCEA||hasLCY,both=hasCEA&&hasLCY;
-  const fixPct=isEQ?0:getFixedWt(style,customEq),cashPct=isEQ?(anyP?0:2):2;
+  const fixPct=isEQ?0:getFixedWt(style,customEq),cashPct=isEQ?0:2;// Equity Only holds no cash (v14.1)
   const intlPct=intlOn?10:0;
   const fpRaw=anyP?_propTbl(style,pasOn,intlOn,outOn,customEq):null;
   const pasRaw=pasOn?_pasTbl(style,anyP,intlOn,outOn,customEq):null;
@@ -412,7 +413,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14.1</div>
       </div>
     </div>
   );
