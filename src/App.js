@@ -1,4 +1,4 @@
-// CorePlus Architect v14.1
+// CorePlus Architect v14.2
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -20,6 +20,7 @@
 // - v13.4: Catalog row detail shows the model's Holdings (ticker, class, category, sleeve, exact weight) under the donut, straight from the sheet's security columns. Catalog weights now display exactly (up to 5 decimals, e.g. 0.65625%).
 // - v14: Allocation Summary (builder, PDF, catalog Holdings) drops Class and gains a Name column (from the sheet's Securities tab) between Category and Ticker. Custom slider runs to 100/0 (steps 10/90 … 90/10, then 100/0; there are no 95/5 models), and 100/0 routes to the Equity Only models; Equity Only behaviour (FI n/a, "Equity" stat) now follows the effective style. Large Cap Core Strategy card is Custom-only again — Equity Only AVUS models are reached via Custom 100/0. Cash ticker TBIL → SGOV; Sandhill Corporate Bond ticker → CB. Weights and model names unchanged.
 // - v14.1: Equity Only models hold no cash. The 14 Equity Only models that held 2% SGOV (all with Proprietary Active off) now put it into Outsourced Active and Passive (+1% each when both are on; +2% to whichever one is on otherwise), split within the sleeve as usual (PVAL/FFLC 50/50; Passive 70/20/10). Model names and numbers unchanged; balanced models keep their 2% cash. Incomplete Equity Only previews no longer add cash either.
+// - v14.2: Equity Only button removed — Equity Only models are reached only via Custom at 100/0 (which already routed to them, AVUS variants included). Custom sits alone on the second row. The PDF's Style line reads "Equity Only" at 100/0.
 import { useState, useMemo, useCallback } from "react";
 import { lookupModel, securityName } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
@@ -252,7 +253,7 @@ export default function App(){
   // Equity Only behaviour (no fixed income) follows the effective style, so Custom 100/0 gets it too.
   const isEQ=effStyle==="Equity Only";
   // Equity % for the current UI selection (named styles map to fixed equity; Custom uses the slider).
-  const currentEquityPct=isCustom?customEqPct:(style==="Conservative"?30:style==="Moderate"?60:style==="Aggressive"?80:style==="Equity Only"?100:60);
+  const currentEquityPct=isCustom?customEqPct:(style==="Conservative"?30:style==="Moderate"?60:style==="Aggressive"?80:60);
   // International disabled & greyed out at 10/90 only; 15–30% equity allows it at 5% (v12).
   const intlForcedOff=currentEquityPct<=10;
   const intlEffective=intlForcedOff?false:intl;
@@ -314,7 +315,7 @@ export default function App(){
     const trs=model.rows.filter(r=>r.w>0).map(r=>`<tr><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;color:#5a6a7a">${r.cat}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0">${r.name}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;font-weight:700;color:#004465">${r.ticker}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right;font-weight:700">${fmtPct(r.w)}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right">${fmt(r.dv)}</td></tr>`).join("");
     const leg=ce.map(([c,w])=>`<div style="display:flex;justify-content:space-between;margin:2px 0"><span>${c}</span><span style="font-weight:700;color:#004465">${(w*100).toFixed(1)}%</span></div>`).join("");
     const strats=[propActive?`Proprietary Active (${eqStrat})`:null,outsourced?"Outsourced Active":null,passive?(lccEffective==="IVV"?"Passive":`Passive (${lccEffective})`):null,intlEffective?"International":null].filter(Boolean).join(" · ");
-    const styleLabel=isCustom?`Custom ${customEqPct}/${100-customEqPct}`:style;
+    const styleLabel=isEQ?"Equity Only":isCustom?`Custom ${customEqPct}/${100-customEqPct}`:style;
     const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>CorePlus Portfolio Summary</title><style>@page{size:letter;margin:0.75in}body{font-family:'Helvetica Neue',Arial,sans-serif;color:#1a1a1a;margin:0;padding:0;font-size:12px}table{width:100%;border-collapse:collapse}th{padding:6px 12px;text-align:left;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:#5a6a7a;border-bottom:2px solid #d0ac2b}</style></head><body>
     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #d0ac2b;padding-bottom:16px;margin-bottom:20px"><div style="display:flex;align-items:center;gap:16px"><img src="${LOGO_SRC}" style="height:36px"/><div style="font-size:18px;color:#004465;font-weight:300">CorePlus Portfolio Summary</div></div><div style="text-align:right"><div style="font-size:10px;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.1em">Model</div><div style="font-size:15px;font-weight:700;color:#004465">${model.mn}</div></div></div>
     <div style="display:flex;gap:32px;margin-bottom:20px"><div style="flex:1"><div style="font-size:9px;color:#d0ac2b;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:6px">Account Details</div><div style="margin-bottom:4px"><span style="color:#5a6a7a">Account:</span> <strong>${accountName||"—"}</strong></div><div style="margin-bottom:4px"><span style="color:#5a6a7a">Market Value:</span> <strong>${fmt(totalMV)}</strong></div><div style="margin-bottom:4px"><span style="color:#5a6a7a">Style:</span> <strong>${styleLabel}</strong></div><div><span style="color:#5a6a7a">Strategies:</span> ${strats}</div></div><div style="width:220px"><div style="font-size:9px;color:#d0ac2b;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:6px">Category Breakdown</div>${leg}</div></div>
@@ -323,7 +324,7 @@ export default function App(){
     <div style="position:fixed;bottom:0.75in;left:0.75in;right:0.75in;border-top:1px solid #d4dae2;padding-top:8px;font-size:9px;color:#5a6a7a;display:flex;justify-content:space-between"><span>Sandhill Investment Management · 40 Fountain Plaza Suite 1300, Buffalo, NY 14202</span><span>Generated ${new Date().toLocaleDateString()}</span></div>
     <div style="position:fixed;bottom:0.4in;left:0.75in;right:0.75in;font-size:7.5px;color:#9eacb8">This document is for informational purposes only and does not constitute investment advice. Past performance is not indicative of future results. Sandhill Investment Management is a registered investment advisor.</div></body></html>`;
     const w=window.open("","_blank");if(w){w.document.write(html);w.document.close();setTimeout(()=>w.print(),300);}
-  },[model,accountName,totalMV,style,isCustom,customEqPct,eqStrat,propActive,outsourced,passive,lccEffective,intlEffective,ce]);
+  },[model,accountName,totalMV,style,isCustom,isEQ,customEqPct,eqStrat,propActive,outsourced,passive,lccEffective,intlEffective,ce]);
 
   return(
     <div style={{minHeight:"100vh",background:C.bg,fontFamily:"'Lato',sans-serif",color:C.text,position:"relative"}}>
@@ -355,8 +356,8 @@ export default function App(){
                 {["Conservative","Moderate","Aggressive"].map((s,i)=><button key={s} onClick={()=>setStyle(s)} style={{padding:"10px 4px",border:"none",cursor:"pointer",fontSize:11.5,fontWeight:style===s?700:400,fontFamily:"'Lato',sans-serif",background:style===s?C.navy:C.white,color:style===s?C.white:C.text,borderRight:i<2?`1.5px solid ${C.border}`:"none",transition:"all 0.15s"}}>{s}</button>)}
               </div>
               <div style={{display:"flex",justifyContent:"center"}}>
-                <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",borderRadius:6,overflow:"hidden",border:`1.5px solid ${C.border}`,width:"66%"}}>
-                  {["Equity Only","Custom"].map((s,i)=><button key={s} onClick={()=>setStyle(s)} style={{padding:"10px 4px",border:"none",cursor:"pointer",fontSize:11.5,fontWeight:style===s?700:400,fontFamily:"'Lato',sans-serif",background:style===s?C.navy:C.white,color:style===s?C.white:C.text,borderRight:i<1?`1.5px solid ${C.border}`:"none",transition:"all 0.15s"}}>{s}</button>)}
+                <div style={{display:"grid",gridTemplateColumns:"1fr",borderRadius:6,overflow:"hidden",border:`1.5px solid ${C.border}`,width:"33.4%"}}>
+                  {["Custom"].map(s=><button key={s} onClick={()=>setStyle(s)} style={{padding:"10px 4px",border:"none",cursor:"pointer",fontSize:11.5,fontWeight:style===s?700:400,fontFamily:"'Lato',sans-serif",background:style===s?C.navy:C.white,color:style===s?C.white:C.text,transition:"all 0.15s"}}>{s}</button>)}
                 </div>
               </div>
               {isCustom&&<div style={{marginTop:14,padding:"12px 14px",borderRadius:6,background:"rgba(0,68,101,0.04)",border:`1px solid ${C.borderLight}`}}>
@@ -413,7 +414,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14.1</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14.2</div>
       </div>
     </div>
   );
