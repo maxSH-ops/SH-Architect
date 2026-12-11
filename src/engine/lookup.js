@@ -8,7 +8,7 @@
 // scripts/generate_combinations.py.
 //
 // The lookup returns the model name, the seven aggregate sleeve weights and the
-// security-level holdings (ticker, class, category, %), all from the sheet: the
+// security-level holdings (ticker, name, category, %), all from the sheet: the
 // holdings come from its per-security columns, labelled and ordered by its
 // Securities tab (data.meta.securities). Dollar-minimum validation stays in the app.
 //
@@ -36,7 +36,11 @@ export const securities = data.meta.securities;
 
 // Holdings for a config, in display order, zero weights included; w is in %.
 export const holdingsOf = (cfg) =>
-  securities.map((s, i) => ({ ticker: s.ticker, cls: s.class, cat: s.category, sleeve: s.sleeve, w: cfg.s[i] }));
+  securities.map((s, i) => ({ ticker: s.ticker, name: s.name, cat: s.category, sleeve: s.sleeve, w: cfg.s[i] }));
+
+// Security name (Securities tab) for a ticker; "" if the sheet doesn't list it.
+const NAME_BY_TICKER = Object.fromEntries(securities.map((s) => [s.ticker, s.name]));
+export const securityName = (ticker) => NAME_BY_TICKER[ticker] || "";
 
 // Map the UI's effective style (from resolveStyle) to the spreadsheet's Style
 // column: synthetic custom splits carry a "10/90"-style label; everything else

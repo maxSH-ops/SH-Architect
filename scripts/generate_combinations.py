@@ -20,7 +20,8 @@ Output: src/data/combinations.json  (relative to the repo root)
 The "All Combinations" tab is authoritative: model names, sleeve weights
 (CEA % ... Cash %) and, after Status, one column per security holding each
 model's % in that security. The "Securities" tab lists those security columns
-in display order with their Class / Category / sleeve. Per row, the securities
+in display order with their Name / Category / Sleeve (its Class column is kept
+in the sheet for reference but not exported). Per row, the securities
 of each sleeve must add up to that sleeve's % or generation fails. The
 "Security Splits" tab is documentation only and is not read here. Its Summary tab is known to be
 internally inconsistent (claims 1,605 rows / lists a 60/40 split that isn't in
@@ -138,15 +139,24 @@ def build(path):
     data = [r for r in rows[1:] if _norm(get(r, "Model Name"))]
 
     # Security columns, in display order, from the Securities tab.
-    sec_rows = [r for r in _read_workbook(path, SECURITIES_SHEET_NAME)[1:] if r and _norm(r[0])]
+    sec_sheet = _read_workbook(path, SECURITIES_SHEET_NAME)
+    sec_col = {_norm(h): i for i, h in enumerate(sec_sheet[0])}
+    missing = [h for h in ("Ticker", "Name", "Category", "Sleeve") if h not in sec_col]
+    if missing:
+        raise ValueError(f"Securities tab is missing column(s): {missing}")
     securities = []
-    for r in sec_rows:
-        ticker, cls, cat, sleeve = (_norm(r[i]) if len(r) > i else "" for i in range(4))
+    for r in sec_sheet[1:]:
+        ticker, name, cat, sleeve = (_norm(r[sec_col[h]]) if len(r) > sec_col[h] else ""
+                                     for h in ("Ticker", "Name", "Category", "Sleeve"))
+        if not ticker:
+            continue
+        if not name or not cat:
+            raise ValueError(f"Securities tab: {ticker!r} needs a Name and a Category")
         if sleeve not in WEIGHT_COLS:
             raise ValueError(f"Securities tab: {ticker!r} has unknown sleeve {sleeve!r}")
         if ticker not in col:
             raise ValueError(f"Securities tab: no {ticker!r} column on {DATA_SHEET_NAME}")
-        securities.append({"ticker": ticker, "class": cls, "category": cat,
+        securities.append({"ticker": ticker, "name": name, "category": cat,
                            "sleeve": WEIGHT_ORDER[WEIGHT_COLS.index(sleeve)]})
     tickers = [s["ticker"] for s in securities]
     known = set(KEY_COLS) | set(WEIGHT_COLS) | set(NON_KEY_COLS) | set(tickers)

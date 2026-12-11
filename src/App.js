@@ -1,4 +1,4 @@
-// CorePlus Architect v13.4
+// CorePlus Architect v14
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -18,8 +18,9 @@
 // - v13.2: PDF export drops the Class column from the Allocation Summary table (Category, Ticker, Weight, Dollar Value remain). On-screen builder table unchanged.
 // - v13.3: The source spreadsheet is now the single source of truth for every model's holdings: All Combinations gains one % column per security (CEA … Cash/Equiv - TBIL), a Securities tab supplies each security's class/category/sleeve and display order, and a Security Splits tab documents the split rules (reference only). The builder reads holdings from the sheet instead of splitting sleeves in code; the code split remains only for incomplete (sub-100%) configs. Verified across all 3,520 builder states: identical except 35 models (90/10 and Equity Only with 50% IVV - 50% AVUS) whose exact x.x5 values now round up as in Excel: IVV/AVUS 15.75% shows 15.8% (was 15.7%), Large Cap Core total 42.75% shows 42.8% (was 42.7%); the old code's floating-point math landed just below. Dollar values unchanged.
 // - v13.4: Catalog row detail shows the model's Holdings (ticker, class, category, sleeve, exact weight) under the donut, straight from the sheet's security columns. Catalog weights now display exactly (up to 5 decimals, e.g. 0.65625%).
+// - v14: Allocation Summary (builder, PDF, catalog Holdings) drops Class and gains a Name column (from the sheet's Securities tab) between Category and Ticker. Custom slider runs to 100/0 (steps 10/90 … 90/10, then 100/0; there are no 95/5 models), and 100/0 routes to the Equity Only models; Equity Only behaviour (FI n/a, "Equity" stat) now follows the effective style. Large Cap Core Strategy card is Custom-only again — Equity Only AVUS models are reached via Custom 100/0. Cash ticker TBIL → SGOV; Sandhill Corporate Bond ticker → CB. Weights and model names unchanged.
 import { useState, useMemo, useCallback } from "react";
-import { lookupModel } from "./engine/lookup";
+import { lookupModel, securityName } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
 import { C, fmt, fmtPct, inp, td } from "./ui/theme";
 import { Panel, SecLbl, Lbl, Stat, Tog, Donut } from "./ui/components";
@@ -28,13 +29,15 @@ const LOGO_SRC = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAasAAAB4CAYAAABM
 
 const CEA_MIN_VALUE=50000, BOND_MIN_VALUE=80000;
 const EQ_STRATS=["CEA","LCY","CEA/LCY"];
-const LCC_OPTS=[["IVV","IVV - 100%"],["AVUS","AVUS - 100%"],["IVV/AVUS","50% IVV - 50% AVUS"]];// Large Cap Core Strategy (Custom + Equity Only)
+const LCC_OPTS=[["IVV","IVV - 100%"],["AVUS","AVUS - 100%"],["IVV/AVUS","50% IVV - 50% AVUS"]];// Large Cap Core Strategy (Custom only)
+// Custom slider stops: 10/90 … 90/10 in 5s, then 100/0 (the sheet has no 95/5 models).
+const CUSTOM_EQ_STEPS=[...Array.from({length:17},(_,i)=>10+i*5),100];
 const FI_OPTS=["Sandhill Corporate Bond","AGG/IGSB","NYF"];
 
 // ═══ WEIGHT ENGINE (with residual-fill for gaps) ══════════════════════════
 
 // Custom-style resolution: maps the UI's (style, customEqPct) to an effective style
-// 30/70 → Conservative, 60/40 → Moderate, 80/20 → Aggressive (these produce identical
+// 30/70 → Conservative, 60/40 → Moderate, 80/20 → Aggressive, 100/0 → Equity Only (these produce identical
 // allocations to the named styles since Custom now uses bucket-based passive recipes).
 // Other custom splits use proportional scaling from Aggressive with the bucket's recipe.
 function resolveStyle(style, customEqPct){
@@ -42,6 +45,7 @@ function resolveStyle(style, customEqPct){
   if(customEqPct===30) return {effStyle:"Conservative", splitLabel:null, customEq:null};
   if(customEqPct===60) return {effStyle:"Moderate", splitLabel:null, customEq:null};
   if(customEqPct===80) return {effStyle:"Aggressive", splitLabel:null, customEq:null};
+  if(customEqPct===100) return {effStyle:"Equity Only", splitLabel:null, customEq:null};
   // Synthetic split — weights scaled from Aggressive's 80% baseline; passive recipe by bucket
   return {effStyle:"__CUSTOM__", splitLabel:`${customEqPct}/${100-customEqPct}`, customEq:customEqPct};
 }
@@ -241,19 +245,20 @@ export default function App(){
   const[lccStrat,setLccStrat]=useState("IVV");
   const handleMV=useCallback(r=>{setMvInput(r);const p=parseFloat(r.replace(/[^0-9.]/g,""));if(!isNaN(p))setTotalMV(p);},[]);
   const handleMVB=useCallback(()=>setMvInput(totalMV.toLocaleString("en-US")),[totalMV]);
-  const isEQ=style==="Equity Only";
   const isCustom=style==="Custom";
+  // Resolve UI style → effective style for weight engine
+  const {effStyle,splitLabel,customEq}=useMemo(()=>resolveStyle(style,customEqPct),[style,customEqPct]);
+  // Equity Only behaviour (no fixed income) follows the effective style, so Custom 100/0 gets it too.
+  const isEQ=effStyle==="Equity Only";
   // Equity % for the current UI selection (named styles map to fixed equity; Custom uses the slider).
   const currentEquityPct=isCustom?customEqPct:(style==="Conservative"?30:style==="Moderate"?60:style==="Aggressive"?80:style==="Equity Only"?100:60);
   // International disabled & greyed out at 10/90 only; 15–30% equity allows it at 5% (v12).
   const intlForcedOff=currentEquityPct<=10;
   const intlEffective=intlForcedOff?false:intl;
-  // Large Cap Core (Passive Large Blend) vehicle is selectable under Custom and Equity Only (v13.1);
-  // Conservative/Moderate/Aggressive always use IVV (their AVUS models are reached via Custom 30/60/80).
-  const lccSelectable=isCustom||isEQ;
+  // Large Cap Core (Passive Large Blend) vehicle is selectable under Custom only (v14); the named
+  // style buttons, Equity Only included, always use IVV (their AVUS models are reached via Custom 30/60/80/100).
+  const lccSelectable=isCustom;
   const lccEffective=lccSelectable?lccStrat:"IVV";
-  // Resolve UI style → effective style for weight engine
-  const {effStyle,splitLabel,customEq}=useMemo(()=>resolveStyle(style,customEqPct),[style,customEqPct]);
 
   const model=useMemo(()=>{
     const hasCEA=propActive&&(eqStrat==="CEA"||eqStrat==="CEA/LCY"),hasLCY=propActive&&(eqStrat==="LCY"||eqStrat==="CEA/LCY");
@@ -279,23 +284,24 @@ export default function App(){
     // Valid models: holdings (ticker, class, category, weight) come straight from the
     // sheet's security columns. Incomplete configs: legacy code split below.
     const rows=[];
-    if(hit){for(const h of hit.holdings)if(h.w>0)rows.push({cls:h.cls,cat:h.cat,ticker:h.ticker,w:h.w/100});}
+    if(hit){for(const h of hit.holdings)if(h.w>0)rows.push({cat:h.cat,name:h.name,ticker:h.ticker,w:h.w/100});}
     else{
-      if(ceaPct>0)rows.push({cls:"All Cap Core",cat:"All Cap Core",ticker:"CEA",w:ceaPct/100});
-      if(lcyPct>0)rows.push({cls:"Large Cap Core",cat:"Large Cap Core",ticker:"LCY",w:lcyPct/100});
-      if(outPct>0){rows.push({cls:"Active Large Value",cat:"Large Cap Value",ticker:"PVAL",w:outPct/200});rows.push({cls:"Active US Core",cat:"Large Cap Core",ticker:"FFLC",w:outPct/200});}
-      for(const s of applyLcc(getPasSplits(effStyle,pasPct,customEq),lccEffective))if(s.w>0)rows.push({cls:s.l,cat:s.c,ticker:s.t,w:s.w/100});
-      if(intlPct>0)rows.push({cls:"International",cat:"International",ticker:"VEU",w:intlPct/100});
+      if(ceaPct>0)rows.push({cat:"All Cap Core",ticker:"CEA",w:ceaPct/100});
+      if(lcyPct>0)rows.push({cat:"Large Cap Core",ticker:"LCY",w:lcyPct/100});
+      if(outPct>0){rows.push({cat:"Large Cap Value",ticker:"PVAL",w:outPct/200});rows.push({cat:"Large Cap Core",ticker:"FFLC",w:outPct/200});}
+      for(const s of applyLcc(getPasSplits(effStyle,pasPct,customEq),lccEffective))if(s.w>0)rows.push({cat:s.c,ticker:s.t,w:s.w/100});
+      if(intlPct>0)rows.push({cat:"International",ticker:"VEU",w:intlPct/100});
       if(!isEQ){
-        if(fi==="Sandhill Corporate Bond")rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"Sandhill Corporate Bond",w:fixPct/100});
-        else if(fi==="AGG/IGSB"){rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"AGG",w:fixPct*0.6/100});rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"IGSB",w:fixPct*0.4/100});}
-        else rows.push({cls:"Fixed Income",cat:"Fixed Income",ticker:"NYF",w:fixPct/100});
+        if(fi==="Sandhill Corporate Bond")rows.push({cat:"Fixed Income",ticker:"CB",w:fixPct/100});
+        else if(fi==="AGG/IGSB"){rows.push({cat:"Fixed Income",ticker:"AGG",w:fixPct*0.6/100});rows.push({cat:"Fixed Income",ticker:"IGSB",w:fixPct*0.4/100});}
+        else rows.push({cat:"Fixed Income",ticker:"NYF",w:fixPct/100});
       }
-      if(cashPct>0)rows.push({cls:"Cash Equivalent",cat:"Cash & Equiv",ticker:"Cash/Equiv - TBIL",w:cashPct/100});
+      if(cashPct>0)rows.push({cat:"Cash & Equiv",ticker:"SGOV",w:cashPct/100});
+      for(const r of rows)r.name=securityName(r.ticker);
     }
     const enriched=rows.map(r=>({...r,dv:r.w*totalMV}));
     const tw=enriched.reduce((s,r)=>s+r.w,0),td=enriched.reduce((s,r)=>s+r.dv,0);
-    const bw=enriched.find(r=>r.ticker==="Sandhill Corporate Bond");
+    const bw=enriched.find(r=>r.ticker==="CB");
     const cm={};for(const r of enriched)if(r.w>0){cm[r.cat]=(cm[r.cat]||0)+r.w;}
     return{rows:enriched,tw,td,ss,bw:bw&&bw.dv<BOND_MIN_VALUE?"Account market value is too low for Corporate Bond":null,mn,cm};
   },[effStyle,splitLabel,customEq,eqStrat,propActive,outsourced,passive,lccEffective,intlEffective,fi,totalMV,isEQ]);
@@ -304,7 +310,7 @@ export default function App(){
   const ce=Object.entries(model.cm).filter(([,v])=>v>0);
 
   const handlePDF=useCallback(()=>{
-    const trs=model.rows.filter(r=>r.w>0).map(r=>`<tr><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;color:#5a6a7a">${r.cat}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;font-weight:700;color:#004465">${r.ticker}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right;font-weight:700">${fmtPct(r.w)}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right">${fmt(r.dv)}</td></tr>`).join("");
+    const trs=model.rows.filter(r=>r.w>0).map(r=>`<tr><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;color:#5a6a7a">${r.cat}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0">${r.name}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;font-weight:700;color:#004465">${r.ticker}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right;font-weight:700">${fmtPct(r.w)}</td><td style="padding:6px 12px;border-bottom:1px solid #e0e0e0;text-align:right">${fmt(r.dv)}</td></tr>`).join("");
     const leg=ce.map(([c,w])=>`<div style="display:flex;justify-content:space-between;margin:2px 0"><span>${c}</span><span style="font-weight:700;color:#004465">${(w*100).toFixed(1)}%</span></div>`).join("");
     const strats=[propActive?`Proprietary Active (${eqStrat})`:null,outsourced?"Outsourced Active":null,passive?(lccEffective==="IVV"?"Passive":`Passive (${lccEffective})`):null,intlEffective?"International":null].filter(Boolean).join(" · ");
     const styleLabel=isCustom?`Custom ${customEqPct}/${100-customEqPct}`:style;
@@ -312,7 +318,7 @@ export default function App(){
     <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #d0ac2b;padding-bottom:16px;margin-bottom:20px"><div style="display:flex;align-items:center;gap:16px"><img src="${LOGO_SRC}" style="height:36px"/><div style="font-size:18px;color:#004465;font-weight:300">CorePlus Portfolio Summary</div></div><div style="text-align:right"><div style="font-size:10px;color:#5a6a7a;text-transform:uppercase;letter-spacing:0.1em">Model</div><div style="font-size:15px;font-weight:700;color:#004465">${model.mn}</div></div></div>
     <div style="display:flex;gap:32px;margin-bottom:20px"><div style="flex:1"><div style="font-size:9px;color:#d0ac2b;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:6px">Account Details</div><div style="margin-bottom:4px"><span style="color:#5a6a7a">Account:</span> <strong>${accountName||"—"}</strong></div><div style="margin-bottom:4px"><span style="color:#5a6a7a">Market Value:</span> <strong>${fmt(totalMV)}</strong></div><div style="margin-bottom:4px"><span style="color:#5a6a7a">Style:</span> <strong>${styleLabel}</strong></div><div><span style="color:#5a6a7a">Strategies:</span> ${strats}</div></div><div style="width:220px"><div style="font-size:9px;color:#d0ac2b;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:6px">Category Breakdown</div>${leg}</div></div>
     <div style="font-size:9px;color:#d0ac2b;text-transform:uppercase;letter-spacing:0.12em;font-weight:700;margin-bottom:8px">Allocation Summary</div>
-    <table><thead><tr><th>Category</th><th>Ticker</th><th style="text-align:right">Weight</th><th style="text-align:right">Dollar Value</th></tr></thead><tbody>${trs}</tbody><tfoot><tr style="border-top:2px solid #004465;font-weight:900"><td colspan="2" style="padding:8px 12px">Total</td><td style="padding:8px 12px;text-align:right;color:${model.tw>=0.999&&model.tw<=1.001?"#004465":"#b5342b"}">${fmtPct(model.tw)}</td><td style="padding:8px 12px;text-align:right;color:#004465">${fmt(model.td)}</td></tr></tfoot></table>
+    <table><thead><tr><th>Category</th><th>Name</th><th>Ticker</th><th style="text-align:right">Weight</th><th style="text-align:right">Dollar Value</th></tr></thead><tbody>${trs}</tbody><tfoot><tr style="border-top:2px solid #004465;font-weight:900"><td colspan="3" style="padding:8px 12px">Total</td><td style="padding:8px 12px;text-align:right;color:${model.tw>=0.999&&model.tw<=1.001?"#004465":"#b5342b"}">${fmtPct(model.tw)}</td><td style="padding:8px 12px;text-align:right;color:#004465">${fmt(model.td)}</td></tr></tfoot></table>
     <div style="position:fixed;bottom:0.75in;left:0.75in;right:0.75in;border-top:1px solid #d4dae2;padding-top:8px;font-size:9px;color:#5a6a7a;display:flex;justify-content:space-between"><span>Sandhill Investment Management · 40 Fountain Plaza Suite 1300, Buffalo, NY 14202</span><span>Generated ${new Date().toLocaleDateString()}</span></div>
     <div style="position:fixed;bottom:0.4in;left:0.75in;right:0.75in;font-size:7.5px;color:#9eacb8">This document is for informational purposes only and does not constitute investment advice. Past performance is not indicative of future results. Sandhill Investment Management is a registered investment advisor.</div></body></html>`;
     const w=window.open("","_blank");if(w){w.document.write(html);w.document.close();setTimeout(()=>w.print(),300);}
@@ -357,11 +363,12 @@ export default function App(){
                   <span style={{fontSize:11,color:C.textMuted,fontWeight:600,textTransform:"uppercase",letterSpacing:"0.08em"}}>Equity / Fixed Income</span>
                   <span style={{fontSize:14,fontWeight:900,color:C.navy}}>{customEqPct} / {100-customEqPct}</span>
                 </div>
-                <input type="range" min={10} max={90} step={5} value={customEqPct} onChange={e=>setCustomEqPct(parseInt(e.target.value))} style={{width:"100%",accentColor:C.navy,cursor:"pointer"}}/>
-                <div style={{display:"flex",justifyContent:"space-between",fontSize:9.5,color:C.textMuted,marginTop:2}}><span>10/90</span><span>50/50</span><span>90/10</span></div>
+                <input type="range" min={0} max={CUSTOM_EQ_STEPS.length-1} step={1} value={CUSTOM_EQ_STEPS.indexOf(customEqPct)} onChange={e=>setCustomEqPct(CUSTOM_EQ_STEPS[parseInt(e.target.value)])} style={{width:"100%",accentColor:C.navy,cursor:"pointer"}}/>
+                <div style={{display:"flex",justifyContent:"space-between",fontSize:9.5,color:C.textMuted,marginTop:2}}><span>10/90</span><span>100/0</span></div>
                 {customEqPct===30&&<div style={{marginTop:8,fontSize:11,color:C.textMuted,fontStyle:"italic"}}>30/70 routes to Conservative model</div>}
                 {customEqPct===60&&<div style={{marginTop:8,fontSize:11,color:C.textMuted,fontStyle:"italic"}}>60/40 routes to Moderate model</div>}
                 {customEqPct===80&&<div style={{marginTop:8,fontSize:11,color:C.textMuted,fontStyle:"italic"}}>80/20 routes to Aggressive model</div>}
+                {customEqPct===100&&<div style={{marginTop:8,fontSize:11,color:C.textMuted,fontStyle:"italic"}}>100/0 routes to Equity Only model</div>}
                 {customEqPct===10&&<div style={{marginTop:8,fontSize:11,color:C.danger,fontStyle:"italic"}}>International disabled at 10/90</div>}
               </div>}
             </Panel>
@@ -395,8 +402,8 @@ export default function App(){
             <div style={{background:C.white,borderRadius:8,boxShadow:"0 1px 3px rgba(0,0,0,0.05)",border:`1px solid ${C.borderLight}`,overflow:"hidden"}}>
               <div style={{padding:"16px 22px 0"}}><SecLbl>Allocation Summary</SecLbl></div>
               <table style={{width:"100%",borderCollapse:"collapse",marginTop:10}}>
-                <thead><tr style={{borderBottom:`2px solid ${C.gold}`}}>{["Class","Category","Ticker","Weight","Dollar Value"].map(h=><th key={h} style={{padding:"9px 18px",textAlign:h==="Weight"||h==="Dollar Value"?"right":"left",fontSize:10,textTransform:"uppercase",letterSpacing:"0.1em",color:C.textMuted,fontWeight:700}}>{h}</th>)}</tr></thead>
-                <tbody>{model.rows.filter(r=>r.w>0).map((r,i)=><tr key={i} style={{borderBottom:`1px solid ${C.borderLight}`,background:i%2===0?C.offWhite:C.white}}><td style={{...td,fontWeight:600}}>{r.cls}</td><td style={{...td,color:C.textMuted}}>{r.cat}</td><td style={td}><span style={{fontSize:12,fontWeight:700,background:"rgba(0,68,101,0.06)",padding:"3px 8px",borderRadius:4,color:C.navy}}>{r.ticker}</span></td><td style={{...td,textAlign:"right",fontWeight:700}}>{fmtPct(r.w)}</td><td style={{...td,textAlign:"right"}}>{fmt(r.dv)}</td></tr>)}</tbody>
+                <thead><tr style={{borderBottom:`2px solid ${C.gold}`}}>{["Category","Name","Ticker","Weight","Dollar Value"].map(h=><th key={h} style={{padding:"9px 18px",textAlign:h==="Weight"||h==="Dollar Value"?"right":"left",fontSize:10,textTransform:"uppercase",letterSpacing:"0.1em",color:C.textMuted,fontWeight:700}}>{h}</th>)}</tr></thead>
+                <tbody>{model.rows.filter(r=>r.w>0).map((r,i)=><tr key={i} style={{borderBottom:`1px solid ${C.borderLight}`,background:i%2===0?C.offWhite:C.white}}><td style={{...td,color:C.textMuted}}>{r.cat}</td><td style={{...td,fontWeight:600}}>{r.name}</td><td style={td}><span style={{fontSize:12,fontWeight:700,background:"rgba(0,68,101,0.06)",padding:"3px 8px",borderRadius:4,color:C.navy}}>{r.ticker}</span></td><td style={{...td,textAlign:"right",fontWeight:700}}>{fmtPct(r.w)}</td><td style={{...td,textAlign:"right"}}>{fmt(r.dv)}</td></tr>)}</tbody>
                 <tfoot><tr style={{borderTop:`2px solid ${C.navy}`,background:"rgba(0,68,101,0.03)"}}><td colSpan={3} style={{...td,fontWeight:900,fontSize:13}}>Total</td><td style={{...td,textAlign:"right",fontWeight:900,fontSize:13,color:model.tw>=0.999&&model.tw<=1.001?C.navy:C.danger}}>{fmtPct(model.tw)}</td><td style={{...td,textAlign:"right",fontWeight:900,fontSize:13,color:C.navy}}>{fmt(model.td)}</td></tr></tfoot>
               </table>
             </div>
@@ -405,7 +412,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v13.4</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14</div>
       </div>
     </div>
   );

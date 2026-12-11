@@ -61,7 +61,7 @@ function Holdings({ c }) {
         <table style={{ borderCollapse: "collapse", width: "100%", maxWidth: 760 }}>
           <thead>
             <tr style={{ borderBottom: `2px solid ${C.gold}` }}>
-              {["Ticker", "Class", "Category", "Sleeve", "Weight"].map((h) => (
+              {["Category", "Name", "Ticker", "Sleeve", "Weight"].map((h) => (
                 <th key={h} scope="col" style={{ ...th, padding: "7px 12px", textAlign: h === "Weight" ? "right" : "left" }}>{h}</th>
               ))}
             </tr>
@@ -69,9 +69,9 @@ function Holdings({ c }) {
           <tbody>
             {holdings.map((h) => (
               <tr key={h.ticker}>
-                <td style={hCell}><span style={tickerPill}>{h.ticker}</span></td>
-                <td style={{ ...hCell, fontWeight: 600 }}>{h.cls}</td>
                 <td style={{ ...hCell, color: C.textMuted }}>{h.cat}</td>
+                <td style={{ ...hCell, fontWeight: 600 }}>{h.name}</td>
+                <td style={hCell}><span style={tickerPill}>{h.ticker}</span></td>
                 <td style={hCell}><span style={swatch(SLEEVE_BY_KEY[h.sleeve].color)} />{SLEEVE_BY_KEY[h.sleeve].label}</td>
                 <td style={{ ...hCell, textAlign: "right", fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>{fmtWeight(h.w)}</td>
               </tr>

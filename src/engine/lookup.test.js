@@ -2,13 +2,13 @@ import { allConfigs, securities, holdingsOf, lookupModel } from "./lookup";
 import data from "../data/combinations.json";
 
 const SLEEVES = data.meta.weightOrder;
-const FI_FUNDS = { "Sandhill Corporate Bond": ["Sandhill Corporate Bond"], "AGG/IGSB": ["AGG", "IGSB"], NYF: ["NYF"], "N/A": [] };
+const FI_FUNDS = { "Sandhill Corporate Bond": ["CB"], "AGG/IGSB": ["AGG", "IGSB"], NYF: ["NYF"], "N/A": [] };
 const nonZero = (cfg) => holdingsOf(cfg).filter((h) => h.w > 0).map((h) => h.ticker);
 
-test("Securities tab: every security has labels and a known sleeve", () => {
+test("Securities tab: every security has a name, category and known sleeve", () => {
   expect(securities.length).toBeGreaterThan(0);
   for (const s of securities) {
-    expect(s.ticker && s.class && s.category).toBeTruthy();
+    expect(s.ticker && s.name && s.category).toBeTruthy();
     expect(SLEEVES).toContain(s.sleeve);
   }
   for (const c of allConfigs) expect(c.s).toHaveLength(securities.length);
@@ -47,6 +47,7 @@ test("lookupModel returns the sheet's holdings", () => {
     passive: true, lccEffective: "AVUS", intlEffective: false, fi: "Sandhill Corporate Bond" });
   expect(m.name).toBe("CorePlus 10/90 100");
   expect(m.holdings.filter((h) => h.w > 0).map((h) => [h.ticker, h.w])).toEqual([
-    ["LCY", 5], ["AVUS", 2.5], ["IUSV", 2.5], ["Sandhill Corporate Bond", 88], ["Cash/Equiv - TBIL", 2],
+    ["LCY", 5], ["AVUS", 2.5], ["IUSV", 2.5], ["CB", 88], ["SGOV", 2],
   ]);
+  expect(m.holdings.find((h) => h.ticker === "SGOV").name).toBe("iShares 0-3 Month Treasury Bond");
 });
