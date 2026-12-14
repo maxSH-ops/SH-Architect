@@ -1,4 +1,4 @@
-// CorePlus Architect v14.2
+// CorePlus Architect v14.3
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -21,6 +21,7 @@
 // - v14: Allocation Summary (builder, PDF, catalog Holdings) drops Class and gains a Name column (from the sheet's Securities tab) between Category and Ticker. Custom slider runs to 100/0 (steps 10/90 … 90/10, then 100/0; there are no 95/5 models), and 100/0 routes to the Equity Only models; Equity Only behaviour (FI n/a, "Equity" stat) now follows the effective style. Large Cap Core Strategy card is Custom-only again — Equity Only AVUS models are reached via Custom 100/0. Cash ticker TBIL → SGOV; Sandhill Corporate Bond ticker → CB. Weights and model names unchanged.
 // - v14.1: Equity Only models hold no cash. The 14 Equity Only models that held 2% SGOV (all with Proprietary Active off) now put it into Outsourced Active and Passive (+1% each when both are on; +2% to whichever one is on otherwise), split within the sleeve as usual (PVAL/FFLC 50/50; Passive 70/20/10). Model names and numbers unchanged; balanced models keep their 2% cash. Incomplete Equity Only previews no longer add cash either.
 // - v14.2: Equity Only button removed — Equity Only models are reached only via Custom at 100/0 (which already routed to them, AVUS variants included). Custom sits alone on the second row. The PDF's Style line reads "Equity Only" at 100/0.
+// - v14.3: Equity Only button restored (same layout as v14.1) alongside Custom 100/0; the Large Cap Core Strategy card stays Custom-only (Equity Only button = IVV). The Equity / FI stat under the donut counts cash with fixed income, so it reads the style split (60 / 40, not 60 / 38). Default market value $1,000,000.
 import { useState, useMemo, useCallback } from "react";
 import { lookupModel, securityName } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
@@ -239,7 +240,7 @@ export default function App(){
   const[unlocked,setUnlocked]=useState(false);const[pw,setPw]=useState("");const[shake,setShake]=useState(false);
   const[view,setView]=useState("builder");// "builder" | "catalog"
   const handlePw=()=>{if(pw==="Sandhill")setUnlocked(true);else{setShake(true);setPw("");setTimeout(()=>setShake(false),500);}};
-  const[accountName,setAccountName]=useState("");const[totalMV,setTotalMV]=useState(620000);const[mvInput,setMvInput]=useState("620,000");
+  const[accountName,setAccountName]=useState("");const[totalMV,setTotalMV]=useState(1000000);const[mvInput,setMvInput]=useState("1,000,000");
   const[style,setStyle]=useState("Moderate");const[eqStrat,setEqStrat]=useState("CEA");
   const[customEqPct,setCustomEqPct]=useState(50);
   const[propActive,setPropActive]=useState(true);const[outsourced,setOutsourced]=useState(true);const[passive,setPassive]=useState(true);const[intl,setIntl]=useState(true);
@@ -253,7 +254,7 @@ export default function App(){
   // Equity Only behaviour (no fixed income) follows the effective style, so Custom 100/0 gets it too.
   const isEQ=effStyle==="Equity Only";
   // Equity % for the current UI selection (named styles map to fixed equity; Custom uses the slider).
-  const currentEquityPct=isCustom?customEqPct:(style==="Conservative"?30:style==="Moderate"?60:style==="Aggressive"?80:60);
+  const currentEquityPct=isCustom?customEqPct:(style==="Conservative"?30:style==="Moderate"?60:style==="Aggressive"?80:style==="Equity Only"?100:60);
   // International disabled & greyed out at 10/90 only; 15–30% equity allows it at 5% (v12).
   const intlForcedOff=currentEquityPct<=10;
   const intlEffective=intlForcedOff?false:intl;
@@ -356,8 +357,8 @@ export default function App(){
                 {["Conservative","Moderate","Aggressive"].map((s,i)=><button key={s} onClick={()=>setStyle(s)} style={{padding:"10px 4px",border:"none",cursor:"pointer",fontSize:11.5,fontWeight:style===s?700:400,fontFamily:"'Lato',sans-serif",background:style===s?C.navy:C.white,color:style===s?C.white:C.text,borderRight:i<2?`1.5px solid ${C.border}`:"none",transition:"all 0.15s"}}>{s}</button>)}
               </div>
               <div style={{display:"flex",justifyContent:"center"}}>
-                <div style={{display:"grid",gridTemplateColumns:"1fr",borderRadius:6,overflow:"hidden",border:`1.5px solid ${C.border}`,width:"33.4%"}}>
-                  {["Custom"].map(s=><button key={s} onClick={()=>setStyle(s)} style={{padding:"10px 4px",border:"none",cursor:"pointer",fontSize:11.5,fontWeight:style===s?700:400,fontFamily:"'Lato',sans-serif",background:style===s?C.navy:C.white,color:style===s?C.white:C.text,transition:"all 0.15s"}}>{s}</button>)}
+                <div style={{display:"grid",gridTemplateColumns:"repeat(2,1fr)",borderRadius:6,overflow:"hidden",border:`1.5px solid ${C.border}`,width:"66%"}}>
+                  {["Equity Only","Custom"].map((s,i)=><button key={s} onClick={()=>setStyle(s)} style={{padding:"10px 4px",border:"none",cursor:"pointer",fontSize:11.5,fontWeight:style===s?700:400,fontFamily:"'Lato',sans-serif",background:style===s?C.navy:C.white,color:style===s?C.white:C.text,borderRight:i<1?`1.5px solid ${C.border}`:"none",transition:"all 0.15s"}}>{s}</button>)}
                 </div>
               </div>
               {isCustom&&<div style={{marginTop:14,padding:"12px 14px",borderRadius:6,background:"rgba(0,68,101,0.04)",border:`1px solid ${C.borderLight}`}}>
@@ -394,7 +395,7 @@ export default function App(){
                 <div style={{display:"flex",flexDirection:"column",gap:7,flex:1}}>{ce.map(([cat,w])=><div key={cat} style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><div style={{display:"flex",alignItems:"center",gap:8}}><div style={{width:10,height:10,borderRadius:2,background:cc[cat]||"#6C757D"}}/><span style={{fontSize:12.5}}>{cat}</span></div><span style={{fontSize:12.5,color:C.navy,fontWeight:700}}>{(w*100).toFixed(1)}%</span></div>)}</div>
               </div>
               <div style={{marginTop:20,paddingTop:16,borderTop:`1px solid ${C.borderLight}`,display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:16}}>
-                <Stat label="Total Value" value={fmt(model.td)}/><Stat label="Positions" value={model.rows.filter(r=>r.w>0).length}/><Stat label={isEQ?"Equity":"Equity / FI"} value={isEQ?`${(model.tw*100).toFixed(0)}%`:`${Math.round((1-(model.rows.filter(r=>r.cat==="Fixed Income"||r.cat==="Cash & Equiv").reduce((s,r)=>s+r.w,0)))*100)} / ${Math.round(model.rows.filter(r=>r.cat==="Fixed Income").reduce((s,r)=>s+r.w,0)*100)}`}/>
+                <Stat label="Total Value" value={fmt(model.td)}/><Stat label="Positions" value={model.rows.filter(r=>r.w>0).length}/><Stat label={isEQ?"Equity":"Equity / FI"} value={isEQ?`${(model.tw*100).toFixed(0)}%`:`${Math.round((1-(model.rows.filter(r=>r.cat==="Fixed Income"||r.cat==="Cash & Equiv").reduce((s,r)=>s+r.w,0)))*100)} / ${Math.round(model.rows.filter(r=>r.cat==="Fixed Income"||r.cat==="Cash & Equiv").reduce((s,r)=>s+r.w,0)*100)}`}/>
               </div>
             </div>
             {model.tw<0.999&&(<div style={{background:"#fef2f2",border:`1.5px solid ${C.danger}`,borderRadius:8,padding:"14px 20px",display:"flex",alignItems:"center",gap:12}}>
@@ -414,7 +415,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14.2</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14.3</div>
       </div>
     </div>
   );
