@@ -1,4 +1,4 @@
-// CorePlus Architect v14.3
+// CorePlus Architect v14.4
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -22,6 +22,7 @@
 // - v14.1: Equity Only models hold no cash. The 14 Equity Only models that held 2% SGOV (all with Proprietary Active off) now put it into Outsourced Active and Passive (+1% each when both are on; +2% to whichever one is on otherwise), split within the sleeve as usual (PVAL/FFLC 50/50; Passive 70/20/10). Model names and numbers unchanged; balanced models keep their 2% cash. Incomplete Equity Only previews no longer add cash either.
 // - v14.2: Equity Only button removed — Equity Only models are reached only via Custom at 100/0 (which already routed to them, AVUS variants included). Custom sits alone on the second row. The PDF's Style line reads "Equity Only" at 100/0.
 // - v14.3: Equity Only button restored (same layout as v14.1) alongside Custom 100/0; the Large Cap Core Strategy card stays Custom-only (Equity Only button = IVV). The Equity / FI stat under the donut counts cash with fixed income, so it reads the style split (60 / 40, not 60 / 38). Default market value $1,000,000.
+// - v14.4: Names (sheet Securities tab) for the proprietary strategies gain the Sandhill prefix: Sandhill Concentrated Equity Alpha, Sandhill Large Cap Yield (consistent with Sandhill Corporate Bond). No other changes.
 import { useState, useMemo, useCallback } from "react";
 import { lookupModel, securityName } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
@@ -415,7 +416,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14.3</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14.4</div>
       </div>
     </div>
   );
