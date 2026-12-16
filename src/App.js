@@ -1,4 +1,4 @@
-// CorePlus Architect v14.4
+// Architect v14.5
 // - v1: Initial build from Excel (4 styles, strategy toggles, donut chart, password gate)
 // - v2: Sandhill brand guidelines applied (navy/gold, Lato, logo)
 // - v3: Equity Only style, LCY/CEA/LCY equity strategy, PDF export, updated weight tables, CEA min $50K
@@ -23,6 +23,7 @@
 // - v14.2: Equity Only button removed — Equity Only models are reached only via Custom at 100/0 (which already routed to them, AVUS variants included). Custom sits alone on the second row. The PDF's Style line reads "Equity Only" at 100/0.
 // - v14.3: Equity Only button restored (same layout as v14.1) alongside Custom 100/0; the Large Cap Core Strategy card stays Custom-only (Equity Only button = IVV). The Equity / FI stat under the donut counts cash with fixed income, so it reads the style split (60 / 40, not 60 / 38). Default market value $1,000,000.
 // - v14.4: Names (sheet Securities tab) for the proprietary strategies gain the Sandhill prefix: Sandhill Concentrated Equity Alpha, Sandhill Large Cap Yield (consistent with Sandhill Corporate Bond). No other changes.
+// - v14.5: App renamed from "CorePlus Architect" to "Architect" (browser tab title, login card, header, footer). Model names (from the sheet) and the PDF's "CorePlus Portfolio Summary" heading are unchanged.
 import { useState, useMemo, useCallback } from "react";
 import { lookupModel, securityName } from "./engine/lookup";
 import CatalogView from "./catalog/CatalogView";
@@ -333,14 +334,14 @@ export default function App(){
       <link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700;900&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet"/>
       {!unlocked&&(<div style={{position:"fixed",inset:0,zIndex:1000,display:"flex",alignItems:"center",justifyContent:"center",background:"rgba(0,20,35,0.35)",backdropFilter:"blur(16px)",WebkitBackdropFilter:"blur(16px)"}}>
         <div style={{background:C.white,borderRadius:12,padding:"40px 44px",boxShadow:"0 20px 60px rgba(0,0,0,0.25)",textAlign:"center",maxWidth:380,width:"100%",border:`1px solid ${C.borderLight}`}}>
-          <img src={LOGO_SRC} alt="Sandhill" style={{height:44,marginBottom:20}}/><div style={{fontFamily:"'Libre Baskerville',serif",fontSize:18,color:C.navy,marginBottom:4}}>CorePlus Architect</div><div style={{fontSize:12,color:C.textMuted,marginBottom:24}}>Enter password to continue</div>
+          <img src={LOGO_SRC} alt="Sandhill" style={{height:44,marginBottom:20}}/><div style={{fontFamily:"'Libre Baskerville',serif",fontSize:18,color:C.navy,marginBottom:4}}>Architect</div><div style={{fontSize:12,color:C.textMuted,marginBottom:24}}>Enter password to continue</div>
           <input type="password" value={pw} onChange={e=>setPw(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")handlePw();}} placeholder="Password" autoFocus style={{...inp,textAlign:"center",fontSize:15,padding:"11px 16px",marginBottom:14,animation:shake?"shake 0.4s ease":"none"}}/>
           <button onClick={handlePw} style={{width:"100%",padding:"11px 0",borderRadius:6,border:"none",background:C.navy,color:C.white,fontSize:14,fontWeight:700,fontFamily:"'Lato',sans-serif",cursor:"pointer"}} onMouseEnter={e=>e.currentTarget.style.background=C.navyLight} onMouseLeave={e=>e.currentTarget.style.background=C.navy}>Unlock</button></div>
         <style>{`@keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}`}</style>
       </div>)}
       <div style={{filter:unlocked?"none":"blur(8px)",transition:"filter 0.4s",pointerEvents:unlocked?"auto":"none"}}>
       <header style={{background:C.white,padding:"0 40px",height:72,display:"flex",alignItems:"center",justifyContent:"space-between",borderBottom:`3px solid ${C.gold}`,boxShadow:"0 1px 4px rgba(0,0,0,0.06)"}}>
-        <div style={{display:"flex",alignItems:"center",gap:20}}><img src={LOGO_SRC} alt="Sandhill" style={{height:40}}/><div style={{height:30,width:1,background:C.border}}/><h1 style={{margin:0,fontFamily:"'Libre Baskerville',serif",fontSize:19,color:C.navy,fontWeight:400}}>CorePlus Architect</h1>
+        <div style={{display:"flex",alignItems:"center",gap:20}}><img src={LOGO_SRC} alt="Sandhill" style={{height:40}}/><div style={{height:30,width:1,background:C.border}}/><h1 style={{margin:0,fontFamily:"'Libre Baskerville',serif",fontSize:19,color:C.navy,fontWeight:400}}>Architect</h1>
           <nav aria-label="View" style={{display:"flex",borderRadius:6,overflow:"hidden",border:`1.5px solid ${C.border}`,marginLeft:8}}>{[["builder","Builder"],["catalog","Catalog"]].map(([v,l],i)=><button key={v} onClick={()=>setView(v)} aria-pressed={view===v} style={{padding:"8px 16px",border:"none",cursor:"pointer",fontSize:12,fontWeight:view===v?700:400,fontFamily:"'Lato',sans-serif",background:view===v?C.navy:C.white,color:view===v?C.white:C.text,borderRight:i<1?`1.5px solid ${C.border}`:"none",whiteSpace:"nowrap",transition:"all 0.15s"}}>{l}</button>)}</nav></div>
         {view==="builder"&&<div style={{display:"flex",alignItems:"center",gap:12}}>
           {model.mn!=="—"&&<div style={{background:C.navy,borderRadius:6,padding:"8px 18px",display:"flex",alignItems:"center",gap:10}}><span style={{color:C.goldLight,fontSize:10,textTransform:"uppercase",letterSpacing:"0.1em",fontWeight:700}}>Model</span><span style={{color:C.white,fontSize:14,fontWeight:700}}>{model.mn}</span></div>}
@@ -416,7 +417,7 @@ export default function App(){
       </div>
       </div>
       <div data-view="catalog" style={{display:view==="catalog"?"block":"none"}}><CatalogView/></div>
-      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · CorePlus Architect v14.4</div>
+      <div style={{textAlign:"center",padding:"20px 0 28px",color:C.textMuted,fontSize:11}}>Sandhill Investment Management · Architect v14.5</div>
       </div>
     </div>
   );
