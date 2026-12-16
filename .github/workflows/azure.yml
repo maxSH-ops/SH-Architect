@@ -1,0 +1,75 @@
+name: Deploy React app to Azure App Service
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+# OIDC login to Azure via the sandhill-architect-deploy managed identity.
+# Its federated credential matches repo:maxSH-ops/SH-Architect:ref:refs/heads/main
+# exactly — do NOT add a GitHub `environment:` to this job (it changes the
+# subject and the login fails), and only main can deploy.
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: "azure"
+  cancel-in-progress: false
+
+env:
+  APP_NAME: sandhill-architect
+  SITE_URL: https://sandhill-architect.azurewebsites.net/
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repo
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      # Served from the site root (package.json homepage still points at the
+      # GitHub Pages /SH-Architect/ path during the parallel run). No source
+      # maps on Azure.
+      - name: Build
+        run: npm run build
+        env:
+          PUBLIC_URL: /
+          GENERATE_SOURCEMAP: "false"
+
+      - name: Log in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Deploys only the build output (index.html at the wwwroot root, no
+      # package.json, so App Service doesn't try to build). pm2 serves it.
+      - name: Deploy to App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ env.APP_NAME }}
+          package: ./build
+
+      - name: Check the live site serves this build
+        run: |
+          bundle=$(basename build/static/js/main.*.js)
+          for i in $(seq 1 20); do
+            if curl -fsS "$SITE_URL" | grep -q "$bundle"; then
+              echo "Live site serves $bundle"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "Live site does not serve $bundle after 5 minutes"
+          exit 1
